@@ -1,0 +1,11 @@
+import fs from 'fs';
+const J=f=>JSON.parse(fs.readFileSync('tools/raw/'+f));
+const c=J('city.json').elements,k=J('corridor.json').elements,r=J('route.json').routes[0];
+const cnt=(a,f)=>Object.entries(a.reduce((m,e)=>{const v=f(e);if(v)m[v]=(m[v]||0)+1;return m},{})).sort((a,b)=>b[1]-a[1]).slice(0,16);
+console.log('city hw',cnt(c,e=>e.tags?.highway));
+console.log('buildings',c.filter(e=>e.tags?.building).length,'levels',cnt(c,e=>e.tags?.['building:levels']));
+console.log('worship',c.filter(e=>e.tags?.amenity=='place_of_worship').map(e=>e.tags['name:en']||e.tags.name).filter(Boolean).slice(0,30).join('; '));
+console.log('shops',c.filter(e=>e.type=='node'&&e.tags?.shop).length);
+console.log('corr',cnt(k,e=>e.tags?.highway||e.tags?.waterway||e.tags?.landuse||e.tags?.natural||(e.tags?.place&&'place:'+e.tags.place)));
+for(const l of r.legs)for(const s of l.steps)console.log(Math.round(s.distance),s.name,s.ref||'',s.maneuver.type,s.maneuver.location.join());
+const b=fs.readFileSync('tools/raw/dem_12_3018_1719.png');console.log('png',b.readUInt32BE(16),b.readUInt32BE(20),'depth',b[24],'color',b[25],'interlace',b[28]);

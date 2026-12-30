@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nepal Ride</title>
+<meta name="claude:search" content="A 3D motorcycle riding game set on real roads in Nepal. Two off-road dirt trails with long straights, jumps and streams. Pick a Hunter 350, Classic 350, Duke 250, Xpulse 200 4V, Himalayan 450 or Continental GT 650 and ride from the old gallis of Asan in Kathmandu over the Nagdhunga pass to the Prithvi Highway, in first person with a working instrument cluster. Open-world travel and bike simulator with traffic, temples and Himalaya views.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<!-- Everything is asked for at once: code, map and photographs -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js"><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="audio.js"><link rel="modulepreload" href="bikes.js"><link rel="modulepreload" href="classic.js"><link rel="modulepreload" href="duke.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="light.js"><link rel="modulepreload" href="gt.js"><link rel="modulepreload" href="hand.js"><link rel="modulepreload" href="himalayan.js"><link rel="modulepreload" href="hunter.js"><link rel="modulepreload" href="main.js"><link rel="modulepreload" href="meters.js"><link rel="modulepreload" href="mirrors.js"><link rel="modulepreload" href="notes.js"><link rel="modulepreload" href="people.js"><link rel="modulepreload" href="photo.js"><link rel="modulepreload" href="rider.js"><link rel="modulepreload" href="saddle.js"><link rel="modulepreload" href="shapes.js"><link rel="modulepreload" href="specs.js"><link rel="modulepreload" href="textures.js"><link rel="modulepreload" href="things.js"><link rel="modulepreload" href="traffic.js"><link rel="modulepreload" href="trail.js"><link rel="modulepreload" href="vehicles.js"><link rel="modulepreload" href="village.js"><link rel="modulepreload" href="terrace.js"><link rel="modulepreload" href="world.js"><link rel="modulepreload" href="wear.js"><link rel="modulepreload" href="xpulse.js">
+<script>window.early={world:fetch('world.json').catch(()=>null),img:{}};for(const k of ['asphalt', 'asphalt_n', 'bark', 'brick', 'brick_n', 'cloth_n', 'concrete', 'dirt', 'dirt_n', 'grass', 'grass_n', 'gravel', 'gravel_n', 'leaf', 'leaf_a', 'leather_n', 'paving', 'paving_n', 'pine', 'pine_a', 'plaster', 'plaster_n', 'rock', 'rock_n', 'shutter', 'sky']){const i=early.img[k]=new Image();i.src='img/'+k+'.jpg'}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Saira+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--red:#d3202f;--deep:#7c0f1c;--ink:#fff;--soft:#f6d9d6;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#7c0f1c;color:var(--ink);font:500 16px/1.4 "Baloo 2","Nirmala UI",system-ui,sans-serif;overscroll-behavior:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#film{position:fixed;inset:0;pointer-events:none;background:url(img/grain.png),radial-gradient(ellipse at center,#0000 58%,#0000003d 100%)}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,p,dl,dd{margin:0}
+#load,#menu,#pause,#hud{position:fixed;inset:0}
+body:not([data-mode=load]) #load,body:not([data-mode=menu]) #menu,body:not([data-mode=pause]) #pause,body:not([data-mode=ride]) #hud{display:none}
+#load{display:grid;place-content:center;gap:14px;background:var(--red);text-align:center;padding:24px;z-index:5}
+#load h1{font-size:52px;font-weight:800;line-height:1.05}
+#load i{display:block;width:min(320px,70vw);height:10px;border-radius:5px;background:var(--deep);margin:auto;overflow:hidden}#bar{display:block;height:100%;width:0;background:#fff}
+#menu{display:flex;pointer-events:none}
+#panel{pointer-events:auto;width:min(430px,36vw);min-width:360px;height:100%;overflow-y:auto;background:var(--red);padding:18px 26px 14px;scrollbar-width:none;display:flex;flex-direction:column;gap:12px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%);padding-right:44px}
+#panel .go{position:sticky;bottom:0;box-shadow:0 0 0 8px var(--red)}#panel h1{font-size:40px;font-weight:800;line-height:1.05}#panel h2{font-size:16px;font-weight:600;color:var(--soft);margin-bottom:6px}
+.pick{display:grid;gap:6px}.pick button{background:var(--deep);border-radius:8px;padding:8px 12px;text-align:left;min-height:44px;display:flex;flex-direction:column;justify-content:center;line-height:1.2}
+.pick strong{font-weight:700}.pick span{font-size:13px;color:var(--soft)}.pick button:hover{background:#94172a}.pick button[aria-pressed=true]{background:#fff;color:#7c0f1c}.pick button[aria-pressed=true] span{color:#a13a45}
+#bikes,#places,#trails,#manang{grid-template-columns:repeat(2,minmax(0,1fr))}#bikes button:last-child:nth-child(odd){grid-column:1/-1}#times{grid-template-columns:repeat(4,minmax(0,1fr))}#times button{align-items:center;padding:8px 2px}
+#colors{display:flex;gap:10px;margin-top:10px}#colors button{width:44px;height:44px;border-radius:50%;border:3px solid var(--deep)}#colors button[aria-pressed=true]{border-color:#fff}
+#specs{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px}#specs dt{font-size:13px;color:var(--soft);line-height:1.2}#specs dd{font-weight:700;line-height:1.25}
+.go{background:var(--sun);color:#5b0a14;font-weight:800;font-size:24px;border-radius:10px;padding:10px 26px;min-height:56px}.go:hover{background:#ffe07a}
+small{font-size:13px;color:var(--soft)}small a{color:#fff}
+#hud{pointer-events:none;text-shadow:0 1px 5px #000a}
+#where{position:absolute;left:22px;top:18px}#place{font-size:32px;font-weight:700;line-height:1.1}#place.pop{animation:pop .7s ease-out}@keyframes pop{from{opacity:0;transform:translateX(-18px)}}
+#prog{position:absolute;top:26px;left:50%;width:min(420px,38vw);transform:translateX(-50%);height:4px;border-radius:2px;background:#fff8;--p:0}#prog::after{content:"";position:absolute;left:calc(var(--p)*1%);top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--red);border:3px solid #fff}
+#prog span{position:absolute;top:9px;font-size:13px;font-weight:600;transform:translateX(-50%);white-space:nowrap}
+#map{position:absolute;right:20px;top:18px;width:160px;height:160px;border-radius:50%;background:#1c2730b8;border:3px solid #fff}
+#toast,#help{position:absolute;left:50%;transform:translateX(-50%);background:#7c0f1ce6;border-radius:10px;padding:8px 18px;opacity:0;transition:opacity .25s;text-shadow:none;text-align:center}#toast{top:84px;font-weight:600}#help{bottom:26px;width:min(560px,calc(100vw - 32px))}#toast.on,#help.on{opacity:1}
+#shift{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);background:var(--sun);color:#5b0a14;font-weight:800;font-size:18px;border-radius:10px;padding:6px 16px;text-shadow:none;visibility:hidden}#shift.on{visibility:visible}
+#pads{display:none}#pads button{pointer-events:auto;position:absolute;width:68px;height:68px;border-radius:50%;background:#7c0f1cb8;border:2px solid #fff9;font-weight:700;font-size:14px;user-select:none;-webkit-user-select:none;touch-action:none}
+#bar2{position:absolute;left:22px;top:92px;display:flex;gap:8px}#bar2 button{pointer-events:auto;background:#7c0f1cc9;border-radius:8px;min-height:44px;padding:0 14px;font-weight:600;font-size:15px}
+#pause{background:#7c0f1cdd;display:grid;place-content:center;gap:18px;padding:20px;overflow:auto}#pause h2{font-size:40px;font-weight:800;line-height:1}
+#keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 14px;font-size:15px}#keys b{color:var(--sun)}
+.row{display:flex;gap:12px;flex-wrap:wrap}.alt{background:#fff;color:#7c0f1c;font-weight:700;font-size:18px;border-radius:10px;padding:10px 20px;min-height:56px}
+@media(max-width:900px){#menu{align-items:flex-end}#panel{width:100%;min-width:0;height:58%;clip-path:none;padding:16px 16px 20px}#panel h1{font-size:34px}#panel .go{position:sticky;bottom:0;order:-1;top:0}#prog{display:none}#map{width:108px;height:108px;right:12px;top:12px}#where{left:14px;top:10px}#place{font-size:24px}#bar2{left:14px;top:70px}#keys{grid-template-columns:auto 1fr}}
+@media(pointer:coarse){#pads{display:block}#help{bottom:190px}#shift{bottom:290px}}
+@media(pointer:coarse) and (max-width:600px){#help{bottom:310px}#shift{bottom:430px}}
+@media(prefers-reduced-motion:reduce){#place.pop{animation:none}}
+</style>
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="3D view of the ride"></canvas>
+<div id="film"></div>
+<div id="load"><h1>Nepal Ride</h1><p id="lt">Loading the map</p><i><span id="bar"></span></i></div>
+<div id="menu"><div id="panel">
+  <h1>Nepal Ride</h1>
+  <section><h2>Bike</h2><div class="pick" id="bikes"></div><p id="blurb" style="margin-top:8px"></p><dl id="specs"></dl><div id="colors"></div></section>
+  <section><h2>Start from</h2><div class="pick" id="places"></div></section>
+  <section><h2>Manang road, Annapurna</h2><div class="pick" id="manang"></div><p id="miss" role="status"></p></section>
+  <section><h2>Off-road trails</h2><div class="pick" id="trails"></div></section>
+  <section><h2>Time of day</h2><div class="pick" id="times"></div></section>
+  <button class="go" id="ride">Ride</button>
+  <small>The two off-road trails are invented; the Manang road is real, with a few gaps in the survey filled in by hand. Roads, buildings and place names: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Heights: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles on AWS</a>. A fan project, not affiliated with any bike maker.</small>
+</div></div>
+<div id="hud">
+  <div id="where"><div id="place"></div><div id="alt"></div></div>
+  <div id="bar2"><button data-act="KeyF">Cruise</button><button data-act="pause">Pause</button></div>
+  <div id="prog"></div>
+  <canvas id="map" width="320" height="320"></canvas>
+  <div id="toast" role="status"></div><div id="shift"></div>
+  <div id="help">W or ↑ throttle, S or ↓ brake, A and D steer. You start in neutral: <b>E shifts up to first, Q shifts down</b>. In neutral you can rev the engine. Too slow for the gear and it stalls: shift down to first or neutral, then press the throttle to restart. Slow down for gravel, mud, sand and potholes: too fast and the bike slides or throws you off. If it slides, ease off the throttle and steer against it. M switches to automatic. Kerbs, poles and things on the footpath hit back, so mind them. P shows every control.</div>
+  <div id="pads"><button data-act="KeyQ" style="left:16px;bottom:104px">Gear −</button><button data-act="KeyE" style="left:96px;bottom:104px">Gear +</button><button data-hold="l" style="left:16px;bottom:24px">Left</button><button data-hold="r" style="left:96px;bottom:24px">Right</button><button data-hold="g" style="right:16px;bottom:64px;width:84px;height:84px">Throttle</button><button data-hold="b" style="right:108px;bottom:24px">Brake</button><button data-hold="h" style="right:24px;bottom:164px">Horn</button></div>
+</div>
+<div id="pause"><h2>Paused</h2>
+  <div id="keys"><b>W / ↑</b><span>Throttle (hold Shift for part)</span><b>S / ↓</b><span>Brake, then roll back</span><b>A D / ← →</b><span>Steer and lean</span><b>Space</b><span>Rear brake</span><b>Mouse drag</b><span>Look around</span><b>V</b><span>Look back</span><b>E / Q</b><span>Gear up, gear down: N, 1, 2 and so on (too slow in a high gear stalls the engine)</span><b>M</b><span>Automatic or manual gears</span><b>F</b><span>Cruise along the main road or trail</span><b>H</b><span>Horn</span><b>L</b><span>Headlight</span><b>T</b><span>Change time of day</span><b>N</b><span>Sound on or off</span><b>R</b><span>Put the bike back on the road</span><b>P / Esc</b><span>Pause</span></div>
+  <div class="row"><button class="go" id="resume">Keep riding</button><button class="alt" id="garage">Change bike or place</button></div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

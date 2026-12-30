@@ -1,0 +1,9 @@
+# Copy of game/ made for uploading to the web host
+nepal-ride-netlify/
+# Raw map downloads: tools/fetch_data.py and fetch_manang.py get them again
+tools/raw/
+node_modules/
+__pycache__/
+.env
+.DS_Store
+Thumbs.db
