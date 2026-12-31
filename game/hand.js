@@ -46,6 +46,6 @@ export function buildHand() {
   const g = new THREE.Group(), m = new THREE.SkinnedMesh(geo, mat), root = new THREE.Bone(), bones = [root], fing = F.map(f => { let p = root; return f.l.map((L, j) => { const b = new THREE.Bone(); if (j) b.position.set(0, 0, f.l[j - 1]); else b.position.set(...f.m); p.add(b); bones.push(b); return p = b; }); });
   m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.castShadow = true; m.frustumCulled = false; g.add(m);
   // reach 0 = all fingers round the grip, 1 = two fingers on the lever; pull 0..1 = how far the lever is squeezed
-  const set = (reach, pull, tight = 0) => fing.forEach((b, i) => { let was = 0; for (let j = 0; j < 3; j++) { let a = WRAP[i][j] - (i > 1 ? 0 : 0) + tight * .03 * j; if (i < 2 && reach > 0) { const lift = Math.sin(Math.min(1, reach) * Math.PI) * -.1; a = mix(a, mix(COVER[i][j], PULL[i][j], pull), reach) + lift * (j ? 1 : .6); } b[j].rotation.x = a - was; was = a; } }); set(0, 0);
+  const set = (reach, pull, tight = 0, open = 0) => fing.forEach((b, i) => { let was = 0; for (let j = 0; j < 3; j++) { let a = WRAP[i][j] - (i > 1 ? 0 : 0) + tight * .03 * j; if (i < 2 && reach > 0) { const lift = Math.sin(Math.min(1, reach) * Math.PI) * -.1; a = mix(a, mix(COVER[i][j], PULL[i][j], pull), reach) + lift * (j ? 1 : .6); } a *= 1 - open * .86; b[j].rotation.x = a - was; was = a; } }); set(0, 0);
   return { g, set, mat };
 }

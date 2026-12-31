@@ -74,9 +74,9 @@ const KINDS = {
 
 const HEAD = `attribute vec3 limb;attribute vec4 gait;attribute vec3 pant;attribute vec3 face;
 mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
-void pose(inout vec3 p,inout vec3 n){float ph=gait.x,am=gait.y,s=limb.y;
- if(limb.x>.5&&limb.x<1.5){float q=ph+(s>0.?0.:3.14159),hip=-am*sin(q)*.52-.03*am,kn=am*(.12+.72*pow(max(0.,sin(q+2.25)),1.6))+.04,w=1.-smoothstep(.4,.53,p.y),an=am*(.3*sin(q+.5)-.1)*(1.-smoothstep(.07,.13,p.y));vec3 o=vec3(p.x,.08,-.012);p=o+rx(an)*(p-o);n=rx(an)*n;o=vec3(p.x,.47,.004);mat3 k=rx(kn*w);p=o+k*(p-o);n=k*n;o=vec3(p.x,.9,-.004);k=rx(hip*(1.-smoothstep(.84,.95,p.y)*.6));p=o+k*(p-o);n=k*n;}
- else if(limb.x>1.5&&limb.x<2.5){float q=ph+(s>0.?3.14159:0.),sh=-am*sin(q)*gait.z+.04,el=-.16-am*(.24+.3*max(0.,sin(q))),w=1.-smoothstep(1.08,1.18,p.y);vec3 o=vec3(p.x,1.12,-.004);mat3 k=rx(el*w);p=o+k*(p-o);n=k*n;w=1.-smoothstep(1.38,1.45,p.y);o=vec3(p.x,1.41,-.006);k=rx(sh*w);p=o+k*(p-o);n=k*n;p.x+=s*.03*w*(1.4-p.y);}
+void pose(inout vec3 p,inout vec3 n){float ph=gait.x,am=max(0.,gait.y),dn=max(0.,-gait.y),s=limb.y;
+ if(limb.x>.5&&limb.x<1.5){float q=ph+(s>0.?0.:3.14159),hip=-am*sin(q)*.52-.03*am-dn*(s>0.?1.05:.35),kn=am*(.12+.72*pow(max(0.,sin(q+2.25)),1.6))+.04+dn*(s>0.?1.35:.6),w=1.-smoothstep(.4,.53,p.y),an=am*(.3*sin(q+.5)-.1)*(1.-smoothstep(.07,.13,p.y));vec3 o=vec3(p.x,.08,-.012);p=o+rx(an)*(p-o);n=rx(an)*n;o=vec3(p.x,.47,.004);mat3 k=rx(kn*w);p=o+k*(p-o);n=k*n;o=vec3(p.x,.9,-.004);k=rx(hip*(1.-smoothstep(.84,.95,p.y)*.6));p=o+k*(p-o);n=k*n;}
+ else if(limb.x>1.5&&limb.x<2.5){float q=ph+(s>0.?3.14159:0.),sh=-am*sin(q)*gait.z+.04-dn*(s>0.?1.9:.7),el=-dn*.75-.16-am*(.24+.3*max(0.,sin(q))),w=1.-smoothstep(1.08,1.18,p.y);vec3 o=vec3(p.x,1.12,-.004);mat3 k=rx(el*w);p=o+k*(p-o);n=k*n;w=1.-smoothstep(1.38,1.45,p.y);o=vec3(p.x,1.41,-.006);k=rx(sh*w);p=o+k*(p-o);n=k*n;p.x+=s*.03*w*(1.4-p.y);}
  else if(limb.x>2.5){float w=1.-smoothstep(.55,.95,p.y);float sg=sin(ph)*(p.x>0.?1.:-1.)*min(1.,abs(p.x)*12.);p.z+=w*am*.25*(p.z>0.?max(sg,-.15):min(sg,.15));p.x+=w*.012*sin(ph*2.+p.z*9.);}
  float up=smoothstep(.8,1.3,p.y);float tw=am*sin(ph)*.1*up;p.xz=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*p.xz;p.z+=up*gait.w*(p.y-.9);p.x+=am*.014*sin(ph)*(1.-up*.5);}
 `;
@@ -92,7 +92,7 @@ export class People {
   }
   begin() { for (const k of this.kind) k.o.count = 0; }
   // One person: ph = step phase, am = 0 standing .. 1 brisk walk. Each keeps a place in the list, so clothes never swap.
-  put(i, x, y, z, yaw, size, ph, am) { const k = this.kind[i % 4], n = i >> 2, [w, h] = k.name === 'kurta' ? [.94, .94] : k.name === 'elder' ? [1, .96] : [1, 1]; if (n >= k.o.instanceMatrix.count) return; this.sh.setMatrixAt(i, this.sm.makeScale(.85, 1, .85).setPosition(x, y + .02, z)); k.o.setMatrixAt(n, this.M.compose(this.P.set(x, y, z), this.Q.setFromAxisAngle(this.U, yaw), this.S.set(size * w, size * h, size * w))); k.gait.setXYZW(n, ph, am, .32 + (i % 5) * .05, .02 + (i % 3) * .025 + (k.name === 'elder' ? .07 : 0)); k.o.count = Math.max(k.o.count, n + 1); }
+  put(i, x, y, z, yaw, size, ph, am, Q) { const k = this.kind[i % 4], n = i >> 2, [w, h] = k.name === 'kurta' ? [.94, .94] : k.name === 'elder' ? [1, .96] : [1, 1]; if (n >= k.o.instanceMatrix.count) return; this.sh.setMatrixAt(i, this.sm.makeScale(.85, 1, .85).setPosition(x, y + .02, z)); k.o.setMatrixAt(n, this.M.compose(this.P.set(x, y, z), Q || this.Q.setFromAxisAngle(this.U, yaw), this.S.set(size * w, size * h, size * w))); k.gait.setXYZW(n, ph, am, .32 + (i % 5) * .05, .02 + (i % 3) * .025 + (k.name === 'elder' ? .07 : 0)); k.o.count = Math.max(k.o.count, n + 1); }
   gone(i) { this.sh.setMatrixAt(i, this.no); const k = this.kind[i % 4]; k.o.setMatrixAt(i >> 2, this.M.makeScale(0, 0, 0)); }
   end() { this.sh.instanceMatrix.needsUpdate = true; for (const k of this.kind) { k.o.instanceMatrix.needsUpdate = true; k.gait.needsUpdate = true; } }
 }

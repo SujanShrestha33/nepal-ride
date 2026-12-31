@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { loft } from './geo.js';
 import { V, sheet, skin, cast, lathe, rbox, sideUV } from './shapes.js';
-import { film, decal } from './hunter.js';
+import { film, decal } from './hunter.js'; import { infill } from './tall.js';
 
 export const TANK = [[-.168, .772, .82, .052, 2.5], [-.1, .755, .876, .09, 2.8], [0, .748, .944, .118, 2.9], [.11, .75, .994, .134, 2.8], [.21, .764, 1.016, .134, 2.7], [.3, .792, 1.008, .112, 2.5], [.37, .84, .982, .078, 2.3], [.41, .885, .95, .04, 2.1]];
+export const TOP = { cap: .15, pad: [-.135, -.02, .04], knee: [-.05, .815, .075, .028] };
 export const SEAT = [[-.8, .895, .926, .052, 2.5], [-.755, .876, .94, .084, 2.9], [-.62, .852, .934, .106, 3.1], [-.48, .824, .908, .12, 3.2], [-.35, .798, .868, .128, 3.2], [-.23, .784, .844, .118, 3.1], [-.11, .782, .852, .086, 2.8], [-.035, .795, .852, .05, 2.4]];
 export const hex = c => '#' + c.toString(16).padStart(6, '0');
 // Slanted block lettering on a clear film
@@ -39,7 +40,7 @@ export function body(k) {
   mat.word = word('XPULSE', line, 190); mat.badge = word('200 4V', line, 120, 512, 160);
   both(e => {
     const A = [[.1, .905, -.085], [.136, .958, .07], [.152, .978, .24], [.132, .962, .42]], B = [[.12, .842, -.08], [.164, .872, .09], [.192, .89, .28], [.158, .915, .525]], C = [[.108, .778, -.035], [.144, .758, .12], [.166, .752, .27], [.146, .838, .49]], D = [[.1, .728, .07], [.128, .672, .18], [.14, .662, .285], [.13, .762, .43]];
-    const w = add(sideUV(skin([A, B, C], e, { bulge: .004, n: 30 })), 'paint'); add(skin([C.map(p => [p[0] - .004, p[1] + .004, p[2]]), D], e, { bulge: .006, n: 26 }), 'plastic'); decal(add, [w], e, 'word', .2, .918, .27, .058, .08);
+    infill(k, A, e); const w = add(sideUV(skin([A, B, C], e, { bulge: .004, n: 30 })), 'paint'); add(skin([C.map(p => [p[0] - .004, p[1] + .004, p[2]]), D], e, { bulge: .006, n: 26 }), 'plastic'); decal(add, [w], e, 'word', .2, .918, .27, .058, .08);
     for (let i = 0; i < 4; i++) box(e * (.15 - i * .001), .742 - i * .019, .3 - i * .004, .012, .007, .1 - i * .014, 'hole', body, [.12, 0, 0], .002); bolt(e * .174, .86, .43, e, .007); bolt(e * .136, .81, -.025, e, .007);
     // textured side cover under the seat, then the slim painted tail
     add(cast([[-.05, .785], [-.2, .782], [-.35, .79], [-.4, .77], [-.33, .68], [-.25, .6], [-.13, .585], [-.06, .65]], .082, .038, e, { bevel: .011, smooth: false }), 'plastic'); bolt(e * .121, .755, -.32, e, .0065); bolt(e * .121, .625, -.16, e, .0065); for (let i = 0; i < 3; i++) box(e * .1205, .745 - i * .02, -.14 - i * .006, .004, .007, .08, 'hole', body, undefined, .001);

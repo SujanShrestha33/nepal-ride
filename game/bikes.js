@@ -5,7 +5,7 @@ import { canvasTex } from './textures.js';
 import { SPECS } from './specs.js';
 import { drawHunter, drawPod, drawXpulse, drawHimalayan, drawSpeedo, drawTacho, drawClassic, drawDuke } from './meters.js';
 import { mirrorMat } from './mirrors.js';
-import * as CL from './classic.js'; import * as HU from './hunter.js'; import * as DK from './duke.js'; import * as GT from './gt.js'; import * as XP from './xpulse.js'; import * as HM from './himalayan.js';
+import * as CL from './classic.js'; import * as HU from './hunter.js'; import * as DK from './duke.js'; import * as GT from './gt.js'; import * as XP from './xpulse.js'; import * as HM from './himalayan.js'; import * as TL from './tall.js';
 import { V, sheet, upward, skin, merge, cast, circle, lathe, rbox, along, sideUV, fuse } from './shapes.js';
 export { SPECS } from './specs.js';
 export { buildRider } from './rider.js';
@@ -45,7 +45,7 @@ function paintTex(id, base, second, line, f, metal) {
   }, { repeat: false, srgb: !metal });
 }
 
-const NOCAST = new Set(['glass', 'lens', 'hole', 'line', 'bowl', 'brass', 'button', 'mirrorL', 'mirrorR', 'blinkL', 'blinkR', 'lamp', 'tail', 'plate', 'spring', 'badge', 'word', 'stitch', 'drl']); // too small to cast a visible shadow
+const NOCAST = new Set(['glass', 'lens', 'hole', 'line', 'bowl', 'brass', 'button', 'mirrorL', 'mirrorR', 'blinkL', 'blinkR', 'lamp', 'tail', 'plate', 'spring', 'badge', 'word', 'stitch', 'drl', 'edge', 'bpad', 'smoke']); // too small to cast a visible shadow
 export function buildBike(id, colorIndex = 0) {
   const s = SPECS[id], [, base, second, line, fin] = s.colors[colorIndex] || s.colors[0], f = CL.finish(fin), gt = id === 'gt', cl = id === 'classic', hunter = id === 'hunter' || gt || cl, xp = id === 'xpulse', hima = id === 'himalayan', dk = id === 'duke', ht = id === 'hunter', rj = cl || ht /* same 350 engine */, wire = (cl || gt) && !f.alloy, tall = xp || hima, wet = hima || dk, tx = textures(), D = { side: THREE.DoubleSide };
   const pTex = paintTex(id, base, second, line, f), coat = { clearcoat: hima || xp ? .18 : cl || gt ? .5 : .32, clearcoatRoughness: hima || xp ? .45 : cl || gt ? .2 : .32, envMapIntensity: .8, ...D };
@@ -54,7 +54,7 @@ export function buildBike(id, colorIndex = 0) {
     black: M(0x17181a, .5, .25, D), plastic: M(0x1a1b1d, .78, 0, { bumpMap: tx.grain, bumpScale: .4, ...D }), satin: M(0x2a2c2f, .4, .6), engine: M(hima ? 0x3c3f42 : (gt || cl) && f.engine === 'alu' ? 0xa4a8ab : 0x1c1d1f, (gt || cl) && f.engine === 'alu' ? .3 : .46, (gt || cl) && f.engine === 'alu' ? .88 : .65), rubber: M(0x141414, .9, 0, D), tyre: M(0x191919, .93, 0, { bumpMap: hunter || dk ? tx.tread : null, bumpScale: 3 }), seat: M(hima ? 0x3a2f28 : 0x1d1c1c, .82, 0, { bumpMap: tx.seat, bumpScale: 2.2 }),
     cast: M(0x2b2e32, .43, .78, { bumpMap: tx.grain, bumpScale: .22, envMapIntensity: 1.35 }), bar: M(0x1d1f23, .24, .82, { envMapIntensity: 1.45 }), lens: M(0x000000, .05, 0, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), // cockpit: rough castings, polished black steel, meter glass
     chrome: M(0xdadddf, .13, 1), pipe: M(0xd2d4d4, .17, 1), spoke: M(0xb9bbba, .3, 1), disc: M(0x8d8e8d, .36, .95), alu: M(0xb4b8bb, .32, .95), steel: M(0x85898c, .36, .95, D), header: M(0x9a8a78, .28, .95), gold: M(0xb58128, .28, .95), spring: M(hunter ? 0x202124 : xp ? 0xb5121b : 0xc79a35, .4, .4), hole: M(0x050505, 1, 0, D), brass: M(0x8d7a45, .4, .8),
-    glass: M(0xdfe8ec, .04, .1, { transparent: true, opacity: .26, depthWrite: false, ...D }), mirrorL: mirrorMat(1, hunter ? 1 : 1.54), mirrorR: mirrorMat(-1, hunter ? 1 : 1.54), plate: new THREE.MeshLambertMaterial({ map: tx.plate, ...D }),
+    glass: M(0xdfe8ec, .04, .1, { transparent: true, opacity: .26, depthWrite: false, ...D }), mirrorL: mirrorMat(1, hunter ? 1 : tall ? TL.mirrorAspect(id) : 1.54), mirrorR: mirrorMat(-1, hunter ? 1 : tall ? TL.mirrorAspect(id) : 1.54), plate: new THREE.MeshLambertMaterial({ map: tx.plate, ...D }),
     lamp: M(0xffffff, .2, 0, { emissive: 0xfff2d8, emissiveIntensity: .5 }), tail: M(0x9a0b0b, .22, 0, { emissive: 0xff1a10, emissiveIntensity: .35 }), blinkL: M(0xe07a10, .22, 0, { emissive: 0xff8a00, emissiveIntensity: 0 }), blinkR: M(0xe07a10, .22, 0, { emissive: 0xff8a00, emissiveIntensity: 0 }), button: M(0xc02a1c, .5),
   };
   if (cl) {
@@ -62,7 +62,7 @@ export function buildBike(id, colorIndex = 0) {
     if (f.matt) for (const m of [mat.paint, mat.coat]) { m.roughness = .5; m.clearcoat = .25; m.clearcoatRoughness = .45; m.metalness = .35; } if (f.tank === 'chrome') { const t = mat.pMetal = paintTex(id, base, second, line, f, true); Object.assign(mat.paint, { metalnessMap: t, roughnessMap: t, metalness: 1, roughness: 1, clearcoat: .5, envMapIntensity: .9 }); }
   }
   if (ht || dk || gt) { mat.exh = M(0x1b1c1e, .44, .55, D); mat.stitch = M(ht ? 0x6d6f70 : gt ? 0xb9b2a0 : f.accent, .8); mat.seat = new THREE.MeshPhysicalMaterial({ color: 0x1b1a1a, roughness: .62, bumpMap: tx.grain, bumpScale: 1, clearcoat: .12, clearcoatRoughness: .55, ...D }); }
-  if (tall) { mat.exh = M(0x1b1c1e, .44, .55, D); mat.arm = M(0xa9adb0, .42, .8); mat.engine = M(hima ? 0x43474a : 0x26282a, .45, .68); mat.spring = M(xp ? 0xb5121b : f.gold ? 0xc79a35 : 0xd9d8d2, .4, .35); mat.stitch = M(xp ? second === 0x0c49a8 ? 0x5f8fe0 : 0x8b9096 : 0xa08d6c, .8); mat.seat = new THREE.MeshPhysicalMaterial({ color: hima ? 0x241f1c : 0x1b1a1a, roughness: .66, bumpMap: tx.grain, bumpScale: 1.1, clearcoat: .1, clearcoatRoughness: .55, ...D }); if (f.gold) mat.rim = M(0x9c7430, .34, .8, D); }
+  if (tall) { mat.trim = M(0x191a1c, .6, .05, { bumpMap: tx.grain, bumpScale: .3, ...D }); mat.smoke = M(0x14181b, .07, .1, { transparent: true, opacity: .66, depthWrite: false, ...D }); mat.edge = M(0xcfe0e4, .12, 0, { transparent: true, opacity: .5, depthWrite: false }); mat.exh = M(0x1b1c1e, .44, .55, D); mat.arm = M(0xa9adb0, .42, .8); mat.engine = M(hima ? 0x43474a : 0x26282a, .45, .68); mat.spring = M(xp ? 0xb5121b : f.gold ? 0xc79a35 : 0xd9d8d2, .4, .35); mat.stitch = M(xp ? second === 0x0c49a8 ? 0x5f8fe0 : 0x8b9096 : 0xa08d6c, .8); mat.seat = new THREE.MeshPhysicalMaterial({ color: hima ? 0x241f1c : 0x1b1a1a, roughness: .66, bumpMap: tx.grain, bumpScale: 1.1, clearcoat: .1, clearcoatRoughness: .55, ...D }); if (f.gold) mat.rim = M(0x9c7430, .34, .8, D); }
   if (f.mirror) Object.assign(mat.paint, { roughness: .1, metalness: 1, envMapIntensity: 1 });
   if (dk) { mat.rim = M(f.wheel, .42, .25, D); mat.frame = M(f.frame, .36, .3); mat.arm = M(0xa9adb0, .42, .8); mat.spring = M(0xe9e9e6, .4, .3); mat.drl = M(0xffffff, .2, 0, { emissive: 0xeaf4ff, emissiveIntensity: 1.1 }); mat.engine = M(0x2a2c2f, .44, .7); mat.header = M(0x8f8a84, .3, .95); }
   const root = new THREE.Group(), body = new THREE.Group(), steer = new THREE.Group(); root.add(body);
@@ -136,7 +136,7 @@ export function buildBike(id, colorIndex = 0) {
   if (hima) { guard(s.fr + .02, -.85, .35, .125, 'plastic', lup, wc); both(e => beam([e * .062, wc[1] + s.fr - .01, wc[2] - .06], [e * .088, wc[1] + .2, wc[2] - .115], .008, .03, 'plastic', lup)); }
   if (tall) { // high beak: a tapered blade with a raised spine
     const z0 = xp ? -.26 : -.2, z1 = xp ? .2 : .13, y0 = xp ? .815 : .845, fn = d => (u, v) => { const t = v * 2 - 1, w = (xp ? .068 : .07) * (u < .3 ? .72 + u * .93 : 1 - ((u - .3) / .7) ** 2.2 * .62), z = z0 + (z1 - z0) * u * (1 - .06 * t * t), y = y0 + .05 * Math.sin(Math.min(1, u * 1.25) * Math.PI * .62) - .045 * Math.max(0, u - .5) * 1.4, q = Math.abs(t); return [t * w, y - headY + .012 * Math.exp(-((t / .22) ** 2)) - .028 * Math.max(0, q - .62) / .38 - d, zf + z - headZ]; };
-    add(sideUV(upward(sheet(fn(0), 26, 16)), headY, headZ), 'paint', up); add(sheet(fn(.004), 26, 16), 'plastic', up); add(rbox(.1, .03, .12, .01), 'plastic', up, [0, y0 + .01 - headY, zf - .2 - headZ]);
+    add(sideUV(upward(sheet(fn(0), 26, 16)), headY, headZ), 'paint', up); add(sheet(fn(.004), 26, 16), 'plastic', up); for (const v of [0, 1]) add(tube(Array.from({ length: 21 }, (_, i) => fn(.002)(i / 20, v)), .0032, 44, 7), 'trim', up); add(tube(Array.from({ length: 11 }, (_, i) => fn(.002)(1, i / 10)), .0032, 24, 7), 'trim', up); both(e => { for (const u of [.12, .3]) add(new THREE.CylinderGeometry(.0062, .0068, .004, 16), 'steel', up, fn(-.002)(u, .5 + e * .27)); }); add(rbox(.1, .03, .12, .01), 'plastic', up, [0, y0 + .01 - headY, zf - .2 - headZ]);
   }
 
   // ---- headlight ----
@@ -150,11 +150,9 @@ export function buildBike(id, colorIndex = 0) {
     const out = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.28319; out.push(a); } const cw = (a, k) => { const c = Math.cos(a), q = Math.sin(a), tp = q > 0 ? 1.5 : 1.12; return k ? [c * .076, q * .076, .012] : [c * (.108 + .018 * Math.max(0, q)), q * .085 * tp, -.04 - .035 * Math.abs(c) ** 3]; };
     add(sideUV(sheet((u, v) => { const a = u * 6.28319, A = cw(a, 1), B = cw(a, 0), t = v; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t ** 1.7]; }, 40, 6), hl[1], hl[2]), 'paint', hg);
   } else if (cl) CL.shell({ add, both, up, hg, headY, hl, headZ, hr });
+  else if (hima) TL.lampMount({ add, both, hg, bolt }, hr);
   else both(e => { beam([e * .086, hunter ? -.005 : 0, -.01], [e * .096, hunter ? -.02 : -.02, -.13], .009, hunter ? .03 : .045, hunter ? 'cast' : 'black', hg); bolt(e * .092, 0, -.012, e, .011, 'alu', hg); });
-  if (tall) { // windscreen on stays
-    const H = hima ? .27 : .15, w0 = hima ? .15 : .115, p = U(0, hima ? 1.085 : 1.105, headZ + .205), fn = (u, v) => { const t = u * 2 - 1, w = w0 * (1 - v * v * .28) * (v > .85 ? 1 - (v - .85) * 1.6 : 1); return [t * w, v * H * (1 - .1 * t * t), -.09 * t * t - v * H * .5 + .02 * v * v]; };
-    add(sheet(fn, 20, 12), 'glass', up, p); add(sheet((u, v) => { const q = fn(u, v * .22); q[2] -= .004; return q; }, 20, 3), 'plastic', up, p); both(e => { const q = fn(e > 0 ? .86 : .14, .12); rod([p[0] + q[0], p[1] + q[1], p[2] + q[2]], [e * .09, .02, .03], .0055, 'black', up); bolt(p[0] + q[0], p[1] + q[1], p[2] + q[2], e, .007, 'alu', up); });
-  }
+  if (hima) TL.screen({ add, both, up }, U(0, 1.075, headZ + .215), { H: .26, w: .14, top: .2 }); else if (xp) TL.visor({ add, both, up }, U(0, 1.082, headZ + .234));
 
   }
   // ---- handlebar and controls ----
@@ -171,7 +169,8 @@ export function buildBike(id, colorIndex = 0) {
     add(swell([...half(1), U(0, by + .01, bz + .02), ...half(-1).reverse()], t => { const q = Math.min(1, Math.max(0, (.5 - Math.abs(t - .5) - .24) / .1)); return .0138 + (fat - .0138) * q * q * (3 - 2 * q); }, 84, 18), bm, up);
     if (rj || dk) CL.clamp({ add, up, U, by, bz, screw, box }); else both(e => { const q = U(e * .047, by + .01, bz + .02); add(lathe([[.03, -.062], [.03, -.055], [.0225, -.046], [.0225, -.016]], 'y', 20), 'cast', up, q); add(rbox(.046, .058, .064, .009), 'cast', up, q); box(q[0], q[1], q[2], .0466, .0022, .0646, 'hole', up, undefined, .0005); for (const d of [-.021, .021]) for (const k of [-.013, .013]) screw(up, q[0] + k, q[1] + .0295, q[2] + d, .0062, 'y'); });
     if (tall) { const q = U(0, by + .036, bz + .02); add(rbox(.07, .014, .05, .004), 'cast', up, q); }
-    if (xp) { const y = by + (gy - by) * .42, z = bz + .004; rod(U(.15, y, z), U(-.15, y, z), .0098, 'alu', up, .0098, 16); both(e => { const q = U(e * .15, y, z); add(rbox(.024, .04, .036, .007), 'cast', up, q); screw(up, q[0], q[1], q[2] - .018, .0055, 'z'); }); }
+    if (xp) { const y = by + (gy - by) * .42, z = bz + .004; rod(U(.15, y, z), U(-.15, y, z), .0098, 'alu', up, .0098, 16); both(e => { const q = U(e * .15, y, z); add(rbox(.024, .04, .036, .007), 'cast', up, q); screw(up, q[0], q[1], q[2] - .018, .0055, 'z'); }); TL.barPad({ add, up, U, mat }, y, z, line); }
+    if (tall) TL.ignition({ add, spin });
   }
   // Bar-end mirror: a machined clamp plugged into the end of the bar, a short bent arm and a deep round head turned towards the rider
   const barEnd = (e, h, ring) => {
@@ -200,7 +199,7 @@ export function buildBike(id, colorIndex = 0) {
     } else { rod([-.128, 0, .05], [-.17, .004, .062], .0092, 'alu', h, .0075, 14); ring([[.004, -.004], [.0135, -.004], [.0135, .004], [.004, .004]], -.15, 'cast', 12).position.z = .056; }
     // mirror: a cast foot clamped to the bar, a stem and a deep housing on a ball joint. The Classic has round heads on long stems; the Hunter and the GT carry theirs on the bar ends.
     if (!hunter || cl) { const fx0 = -e * .159; ring([[.0138, -.011], [.0238, -.01], [.0238, .01], [.0138, .011]], fx0, 'cast'); screw(h, fx0, 0, -.0235, .0055, 'z');
-    if (cl) CL.mirror({ add, up, swell }, e, H(fx0, 0, 0)); else { const foot = H(fx0, 0, 0), mw = .08, mh = .052, [mo, mv, mf] = [.1, .14, .03], mc = [foot[0] + e * mo, foot[1] + mv, foot[2] + mf], ball = [mc[0] - e * .014, mc[1] - mh * .42, mc[2] + .034], mr2 = [0, e * .16, 0], sm = 'bar';
+    if (cl) CL.mirror({ add, up, swell }, e, H(fx0, 0, 0)); else if (tall) TL.mirror({ add, up, swell, id }, e, H(fx0, 0, 0)); else { const foot = H(fx0, 0, 0), mw = .08, mh = .052, [mo, mv, mf] = [.1, .14, .03], mc = [foot[0] + e * mo, foot[1] + mv, foot[2] + mf], ball = [mc[0] - e * .014, mc[1] - mh * .42, mc[2] + .034], mr2 = [0, e * .16, 0], sm = 'bar';
     add(lathe([[.0165, .012], [.0165, .03], [.0145, .034], [.0145, .036]], 'y', 20), 'cast', up, foot); add(new THREE.CylinderGeometry(.0155, .0155, .011, 6), 'alu', up, [foot[0], foot[1] + .041, foot[2]]);
     add(swell([[foot[0], foot[1] + .04, foot[2]], [foot[0] + e * .001, foot[1] + .062, foot[2] + .004], [foot[0] + e * .026, foot[1] + .086, foot[2] + .034], ball], t => .0102 - .0018 * t, 22, 14), sm, up);
     add(new THREE.SphereGeometry(.0165, 18, 14), sm, up, ball);
@@ -210,13 +209,13 @@ export function buildBike(id, colorIndex = 0) {
     const bl = U(e * (cl ? .178 : .145), hl[1] - (cl ? .06 : .045), headZ + (cl ? .07 : hunter ? .1 : .08)); rod([e * .1, bl[1] + .004, bl[2]], bl, .009, 'rubber', up); add(lathe([[0, -.024], [.015, -.02], [.021, -.006], [.021, .006]], 'y', 20, true).rotateX(Math.PI / 2).scale(1, .82, 1.1), cl ? 'chrome' : 'black', up, bl); add(new THREE.SphereGeometry(.021, 18, 8, 0, 6.2832, 0, 1.571).rotateX(Math.PI / 2).scale(.98, .8, .7), e > 0 ? 'blinkL' : 'blinkR', up, [bl[0], bl[1], bl[2] + .006]);
     const c0 = e > 0 ? H(-.168, .004, .062) : H(.15, 0, .03), c1 = [e * .15, by - headY + .012, bz - headZ + .06]; add(swell([c0, [(c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2 + .014, (c0[2] + c1[2]) / 2 + .02], c1, [e * .055, -.03, .085], [e * .03, -.16, 0]], () => .0062, 30, 9), 'rubber', up);
     if (e < 0) add(swell([H(.09, -.026, .02), H(.13, -.026, .024), [-.12, by - headY + .016, bz - headZ + .03], [-.035, -.03, .06], [-.03, -.17, 0]], () => .0058, 26, 8), 'rubber', up); else add(swell([H(-.09, -.026, .02), H(-.13, -.026, .024), [.12, by - headY + .016, bz - headZ + .03], [.035, -.03, .055], [.03, -.17, 0]], () => .005, 26, 8), 'rubber', up);
-    if (xp) { const q = sheet((u, v) => { const x = -.125 + u * .22, t = v * 2 - 1, hh = .05 * Math.sin(Math.min(1, u * 1.7 + .32) * 1.571) * (u > .75 ? 1 - ((u - .75) / .25) ** 2 * .55 : 1); return [e * x, .004 + t * hh, .104 - .07 * Math.max(0, u - .62) ** 1.3 * 2.2 - .02 * t * t]; }, 22, 8); add(q, 'plastic', h); add(q.clone().translate(0, 0, .005), 'plastic', h); add(q.clone().translate(0, 0, .0065).scale(.6, .28, 1.002), 'line', h, [e * .012, .012, 0]); beam([e * .092, -.002, 0], [e * .092, -.002, .09], .014, .02, 'cast', h); beam([-e * .12, -.004, .05], [-e * .11, -.004, .1], .014, .02, 'cast', h); }
+    if (xp) TL.handGuard({ add, swell }, h, e);
     const o = new THREE.Object3D(); o.position.set(...g); o.rotation.y = e * .16; up.add(o); grips.push(o); // [left, right]
   });
 
   // ---- instrument cluster ----
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = xp || dk ? 320 : cl ? 704 : 512; cv.getContext('2d', { willReadFrequently: true }); /* kept in normal memory: copying it from the graphics chip stalls every other frame */ const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), clock = new THREE.Group(), mp = gt ? [0, 1.075, headZ + .085] : cl ? [0, 1.052, headZ + .062] : hunter ? [.012, 1.045, headZ + .065] : dk ? [0, 1.075, headZ + .075] : [0, xp ? 1.165 : 1.16, headZ + .09]; clock.position.set(...U(...mp)); clock.rotation.order = 'YXZ'; clock.rotation.set(cl ? -1.0 : -.72, Math.PI, 0); up.add(clock); const mr = gt ? .064 : cl ? .073 : hunter ? .067 : .072; if (dk) clock.scale.setScalar(.96);
+  const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), clock = new THREE.Group(), mp = gt ? [0, 1.075, headZ + .085] : cl ? [0, 1.052, headZ + .062] : hunter ? [.012, 1.045, headZ + .065] : dk ? [0, 1.075, headZ + .075] : xp ? [0, 1.155, headZ + .07] : [0, 1.16, headZ + .09]; clock.position.set(...U(...mp)); clock.rotation.order = 'YXZ'; clock.rotation.set(cl ? -1.0 : -.72, Math.PI, 0); up.add(clock); const mr = gt ? .064 : cl ? .073 : hunter ? .067 : .072; if (dk) clock.scale.setScalar(.96);
   const screen = (g, m, x = 0, y = 0) => { const p = new THREE.Mesh(g, m); p.position.set(x, y, -.004); clock.add(p); };
   const dial = (R, m, x = 0, y = 0) => { // deep cast case, heavy bezel, sunk face and a domed glass
     add(lathe([[R * .5, -.082], [R * .9, -.076], [R * 1.1, -.052], [R * 1.17, -.026], [R * 1.17, 0]], 'y', 44).rotateX(Math.PI / 2), 'cast', clock, [x, y, 0]);
@@ -228,13 +227,13 @@ export function buildBike(id, colorIndex = 0) {
     screen(new THREE.PlaneGeometry(.166, .1045), face); add(new THREE.PlaneGeometry(.168, .108), 'lens', clock, [0, 0, .002]);
   } else if (gt) { // twin clocks: speed on the left, engine on the right
     for (const x of [-.082, .082]) dial(mr, 'chrome', x); screen(new THREE.CircleGeometry(mr * 1.03, 48), face, -.082); add(rbox(.12, .07, .04, .012), 'cast', clock, [0, 0, -.045]); add(rbox(.03, .03, .012, .005), 'bar', clock, [0, -.052, -.012]);
-  } else if (!cl) { dial(mr, 'bar'); if (ht) add(new THREE.TorusGeometry(mr * 1.06, .0017, 8, 60), 'chrome', clock, [0, 0, .0125]); if (hima) add(new THREE.TorusGeometry(mr * 1.125, .0016, 6, 56), 'alu', clock, [0, 0, .013]); screen(new THREE.CircleGeometry(mr * 1.03, 48), face); }
+  } else if (!cl) { dial(mr, 'bar'); if (ht) add(new THREE.TorusGeometry(mr * 1.06, .0017, 8, 60), 'chrome', clock, [0, 0, .0125]); if (hima) { add(new THREE.TorusGeometry(mr * 1.125, .0016, 6, 56), 'alu', clock, [0, 0, .013]); TL.hood({ add, clock }, mr); } screen(new THREE.CircleGeometry(mr * 1.03, 48), face); }
   let pod = null;
   if (hunter) { pod = document.createElement('canvas'); pod.width = pod.height = gt ? 512 : 128; pod.getContext('2d', { willReadFrequently: true }); const t = new THREE.CanvasTexture(pod), x = .128; t.colorSpace = THREE.SRGBColorSpace; if (cl) CL.dash({ add, clock, face, screen, box, podMat: new THREE.MeshBasicMaterial({ map: t, toneMapped: false }) }); else if (gt) screen(new THREE.CircleGeometry(mr * 1.03, 48), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), .082); else { dial(.034, bm, x, -.014); screen(new THREE.CircleGeometry(.035, 32), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), x, -.014); } pod.tex = t; }
   if (!cl) both(e => { const q = U(mp[0] * .5 + e * .034, mp[1] - .035, mp[2] + .012); beam([e * .034, .04, .03], q, .016, .034, 'cast', up); add(new THREE.CylinderGeometry(.013, .013, .016, 16), 'rubber', up, q); bolt(q[0] + e * .009, q[1], q[2], e, .008, 'alu', up); }); // two-legged meter bracket
   if (tall) { // dash panel between the yoke and the screen, so nothing but bodywork shows round the meter
-    const w0 = xp ? .125 : .135, z0 = headZ + .035, z1 = headZ + .235, y0 = headY + .085, y1 = xp ? 1.12 : 1.105, f = d => (u, v) => { const t = u * 2 - 1, w = w0 * (1 - .22 * v * v) * (.8 + .2 * Math.min(1, v * 4)), y = y0 + (y1 - y0) * v ** .8 - .075 * Math.abs(t) ** 3.2 - d; return U(t * w, y, z0 + (z1 - z0) * v - .05 * t * t * v); };
-    add(upward(sheet(f(0), 26, 12)), 'plastic', up); add(swell(Array.from({ length: 15 }, (_, i) => f(0)(i / 14, 0)), () => .006, 40, 10), 'plastic', up); both(e => { add(swell(Array.from({ length: 9 }, (_, i) => f(0)(e > 0 ? 1 : 0, i / 8)), () => .005, 24, 10), 'plastic', up); const q = f(-.002)(e > 0 ? .86 : .14, .35); add(new THREE.CylinderGeometry(.0075, .0075, .006, 14), 'alu', up, q); });
+    const w0 = xp ? .125 : .135, z0 = headZ + .035, z1 = headZ + (xp ? .19 : .235), y0 = headY + .085, y1 = xp ? 1.12 : 1.105, f = d => (u, v) => { const t = u * 2 - 1, w = w0 * (1 - .22 * v * v) * (.8 + .2 * Math.min(1, v * 4)), y = y0 + (y1 - y0) * v ** .8 - .075 * Math.abs(t) ** 3.2 - d; return U(t * w, y, z0 + (z1 - z0) * v - .05 * t * t * v); };
+    add(upward(sheet(f(0), 26, 12)), 'plastic', up); add(swell(Array.from({ length: 15 }, (_, i) => f(0)(i / 14, 0)), () => .006, 40, 10), 'trim', up); both(e => { add(swell(Array.from({ length: 9 }, (_, i) => f(0)(e > 0 ? 1 : 0, i / 8)), () => .005, 24, 10), 'trim', up); const q = f(-.002)(e > 0 ? .86 : .14, .35); add(new THREE.CylinderGeometry(.0075, .0075, .006, 14), 'alu', up, q); });
   } else if (!cl && !dk) { // lamp ears and a casting that carries the headlamp off both yokes
     add(rbox(.2, .05, .05, .016), 'cast', up, U(0, headY + .035, headZ + .085)); both(e => { add(lathe([[.03, -.09], [.036, -.084], [.036, .004], [.031, .01]], 'y', 24), 'cast', spin, [e * fx, .02, axle.z]); beam([e * .095, .01, .07], [e * .098, hl[1] - headY, ht ? .185 : .2], .014, .034, 'cast', up); });
   }
@@ -243,11 +242,11 @@ export function buildBike(id, colorIndex = 0) {
   const T = gt ? GT.TANK : cl ? CL.TANK : hunter ? HU.TANK : dk ? DK.TANK
     : xp ? XP.TANK : HM.TANK;
   const ky = hunter ? .775 : .82, dent = (x, y, z) => [x * (1 - (gt ? .24 : hunter ? .2 : dk ? .12 : .2) * Math.exp(-(((z + (gt ? .01 : .03)) / .11) ** 2)) * Math.exp(-(((y - ky) / .075) ** 2))), y, z];
-  const tank = add(sideUV(loft(T, 7, 40, dent)), 'paint'); tank.updateMatrixWorld(true); const ray = new THREE.Raycaster();
+  const tank = add(sideUV(loft(T, tall ? 8 : 7, tall ? 88 : 40, tall ? TL.press(T, .2) : dent)), 'paint'); tank.updateMatrixWorld(true); const ray = new THREE.Raycaster();
   const onTank = (z, y, e) => { ray.set(V(e, y, z), V(-e, 0, 0)); const h = ray.intersectObject(tank)[0]; return h ? { p: h.point, n: h.face.normal.clone().normalize() } : { p: V(e * .14, y, z), n: V(e, 0, 0) }; }, topY = z => { ray.set(V(0, 2, z), V(0, -1, 0)); return ray.intersectObject(tank)[0]?.point.y ?? .9; };
   const stick = (g, m, z, y, e, out = .002) => { const h = onTank(z, y, e); if (h.n.x * e < 0) h.n.negate(); const o = add(g, m); o.position.copy(h.p).addScaledVector(h.n, out); o.quaternion.setFromUnitVectors(V(0, 0, 1), h.n); return o; };
   if (cl) CL.tankTrim({ add, both, onTank, topY, mat, f, bolt, body }); else if (gt) GT.trim({ add, both, mat, tank, topY, line, body });
-  if (!cl && !gt) { const z = hunter ? .15 : .17, y = topY(z); const cap = lathe([[.036, 0], [.038, .003], [.036, .007], [.03, .009], [.029, .014], [.025, .017], [0, .018]], 'y', 34); add(cap, hunter ? 'chrome' : 'satin', body, [0, y - .002, z], [hunter ? -.18 : -.28, 0, 0]); add(rbox(.009, .004, .03, .002), 'steel', body, [0, y + .017, z], [hunter ? -.18 : -.28, 0, 0]); for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(.0026, .0026, .003, 6), 'steel', body, [Math.sin(i * 1.047) * .032, y + .006, z + Math.cos(i * 1.047) * .032]); }
+  if (tall) TL.tankTop({ add, both, body, tank, topY, onTank }, (xp ? XP : HM).TOP); else if (!cl && !gt) { const z = hunter ? .15 : .17, y = topY(z); const cap = lathe([[.036, 0], [.038, .003], [.036, .007], [.03, .009], [.029, .014], [.025, .017], [0, .018]], 'y', 34); add(cap, hunter ? 'chrome' : 'satin', body, [0, y - .002, z], [hunter ? -.18 : -.28, 0, 0]); add(rbox(.009, .004, .03, .002), 'steel', body, [0, y + .017, z], [hunter ? -.18 : -.28, 0, 0]); for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(.0026, .0026, .003, 6), 'steel', body, [Math.sin(i * 1.047) * .032, y + .006, z + Math.cos(i * 1.047) * .032]); }
 
   // ---- seat ----
   const pad = q => CL.saddle({ add, both, body, rod }, q, false); if (cl) CL.saddle({ add, both, body, rod }); else if (ht || gt || xp) pad(ht ? HU.SEAT : gt ? GT.SEAT : XP.SEAT);
@@ -258,7 +257,7 @@ export function buildBike(id, colorIndex = 0) {
   else if (gt) GT.body({ add, both, mat, line, f, bolt, box, pipe, rod, beam, body, guard, sw, zr, rr: s.rr, rw: s.rw });
   else if (cl) { CL.sides({ add, both, box, bolt, pipe, rod, beam, cylX, body, zr, rr: s.rr }); CL.mudguard({ add, f }, s.rr + .066, -1.62, .72, .172, .07, body, [0, s.rr, zr]);
   } else {
-    (xp ? XP : HM).body({ add, both, mat, tank, line, bolt, box, pipe, rod, beam, body, guard, sw, zr, rr: s.rr, rw: s.rw, saddle: pad });
+    (xp ? XP : HM).body({ add, both, mat, tank, line, bolt, box, pipe, rod, beam, body, guard, sw, zr, rr: s.rr, rw: s.rw, saddle: pad, onTank });
     guard(s.rr + .2, -1.1, -.02, .135, 'plastic', body, [0, s.rr, zr + .02], .018, .3);
   }
 

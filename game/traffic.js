@@ -20,7 +20,7 @@ export class Traffic {
     // Lamps seen from the front or the back glow after dark
     const gl = document.createElement('canvas'); gl.width = gl.height = 64; const c = gl.getContext('2d'), d = c.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(.07, 'rgba(255,255,255,.8)'); d.addColorStop(.22, 'rgba(255,255,255,.2)'); d.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = d; c.fillRect(0, 0, 64, 64);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(360), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(360), 3)); this.glow = new THREE.Points(g, new THREE.PointsMaterial({ size: 3.4, map: new THREE.CanvasTexture(gl), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.glow.frustumCulled = false; this.glow.visible = false; scene.add(this.glow); this.tmp = new THREE.Vector3();
-    this.density = 1; this.people();
+    this.density = 1; this.block = []; this.people();
   }
   at(s) { const R = this.w.route; let i = Math.max(1, Math.min(R.length - 1, Math.round(s / this.w.length * (R.length - 1)))); while (i > 1 && R[i - 1].s > s) i--; while (i < R.length - 1 && R[i].s < s) i++; const a = R[i - 1], b = R[i], t = (s - a.s) / (b.s - a.s || 1); return { i, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: a.h + (b.h - a.h) * t, w: a.w + (b.w - a.w) * t, dx: a.dx + (b.dx - a.dx) * t, dz: a.dz + (b.dz - a.dz) * t, g: (b.h - a.h) / (b.s - a.s || 1) }; }
   // Distance to the closest zebra crossing in use ahead, as long as there is still room to stop for it
@@ -38,17 +38,30 @@ export class Traffic {
     const m = new THREE.Mesh(t.geo, this.mat); m.castShadow = true; this.scene.add(m); this.list.push({ t, s, dir, m, v: t.v, top: t.v * (.8 + Math.random() * .45) * (p.x > -9000 ? .85 : 1), o: t.cow ? .47 : t.W < 1 ? .36 : p.w > 13 ? .3 : .25, wait: 0 });
   }
   update(dt, P) { // P = player {x, z, s, on, v, dir, off}
-    this.clock = (this.clock || 0) + dt; const N = Math.round((P.x > -9000 ? 26 : 13) * this.density);
+    this.clock = (this.clock || 0) + dt; const N = Math.round((P.x > -9000 ? 17 : 9) * this.density);
     for (let i = this.list.length - 1; i >= 0; i--) { const v = this.list[i]; if (Math.abs(v.s - P.s) > 520 || v.s < 6 || v.s > this.w.length - 6) { this.scene.remove(v.m); this.list.splice(i, 1); } }
     if (this.list.length < N) { const first = this.list.length < N * .4, d = first ? 40 + Math.random() * 420 : 360 + Math.random() * 140; this.spawn(P.s + d * (Math.random() < .6 ? P.dir : -P.dir), first); }
     for (const v of this.list) {
       let gap = 1e9, lead = 0; for (const u of this.list) if (u !== v && !u.t.cow && u.dir === v.dir && Math.abs(u.o - v.o) < .16) { const d = (u.s - v.s) * v.dir - (u.t.L + v.t.L) / 2; if (d > -1 && d < gap) { gap = d; lead = u.v; } }
       const p = this.at(v.s), side = p.w * v.o * v.dir; if (P.on && Math.abs(P.off - side) < v.t.W / 2 + .8) { const d = (P.s - v.s) * v.dir - v.t.L / 2 - 1.1; if (d > -1 && d < gap) { gap = d; lead = Math.max(0, P.v * (P.dir === v.dir ? 1 : -1)); } }
+      for (const b of this.block) if (Math.abs(b.off - side) < v.t.W / 2 + .9) { const d = (b.s - v.s) * v.dir - v.t.L / 2 - 1; if (d > -1 && d < gap) { gap = d; lead = 0; } }
       const zb = this.yieldAt(v.s + v.dir * v.t.L / 2, v.dir, v.v) + 3; if (zb < gap) { gap = zb; lead = 0; } let cap = 99, lift = 0; for (const h of this.w.humps) { const d = (h - v.s) * v.dir - v.t.L / 2; if (d > -v.t.L - 1 && d < 30) cap = Math.min(cap, Math.sqrt(9 + 3 * Math.max(0, d))); for (const e of [-.33, .33]) { const k = Math.abs(h - v.s - v.t.L * e); if (k < 1.25) lift += .04 * Math.cos(k / 1.25 * 1.5708) ** 2; } }
       const q = this.at(Math.max(5, Math.min(this.w.length - 5, v.s + v.dir * 16))), bend = Math.abs(p.dx * q.dz - p.dz * q.dx), want = Math.min(cap, v.top / (1 + bend * 1.5) * Math.max(.45, Math.min(1.1, 1 - p.g * v.dir * (v.t.L > 6 ? 4.5 : 1.5))), Math.max(0, lead + (gap - 3.5) * .7)); v.v += Math.max(-7 * dt, Math.min(1.8 * dt, want - v.v)); v.v = Math.max(0, v.v); v.s += v.v * v.dir * dt;
       v.side = (v.side ?? side) + (side - (v.side ?? side)) * Math.min(1, dt); v.x = p.x + p.dz * v.side; v.z = p.z - p.dx * v.side; v.yaw = Math.atan2(p.dx * v.dir, p.dz * v.dir); v.m.position.set(v.x, p.h + .1 + lift, v.z); { const k = v.t.two ? Math.max(-.4, Math.min(.4, (p.dx * q.dz - p.dz * q.dx) * v.v * v.v / 150)) : 0; v.tilt = (v.tilt || 0) + (k - (v.tilt || 0)) * Math.min(1, dt * 3); } v.m.rotation.set(-Math.atan(p.g) * v.dir, v.yaw, v.tilt, 'YXZ');
     }
-    this.parts(P); this.walk(dt, P);
+    this.parts(P); this.walk(dt, P); this.block = this.ped.filter(p => p.r && p.down).map(p => this.spot(p.x, p.z)).concat(P.fallen ? this.spot(P.fallen.x, P.fallen.z) : []).filter(Boolean); // drivers stop for anybody lying on the road
+  }
+  spot(x, z) { const n = this.w.near(x, z); if (!n || n.d > n.w / 2) return null; const r = this.w.route[n.i]; return { s: n.s, off: (x - r.x) * r.dz - (z - r.z) * r.dx }; }
+  // The person the bike runs into, if any. fx, fz: where the bike points
+  touch(x, z, fx, fz) { for (const p of this.ped) if (p.r && !p.down) for (const e of [.72, .2, -.4]) { const dx = p.x - x - fx * e, dz = p.z - z - fz * e; if (dx * dx + dz * dz < .23) return { p, side: Math.sign(dx * fz - dz * fx) || 1 }; } return null; }
+  // Knock a person over: vx, vz = how fast they are thrown
+  topple(p, vx, vz) { const v = Math.hypot(vx, vz), dir = Math.atan2(vx, vz), a = p.yaw ?? 0, s = Math.sin(a - dir) < 0 ? -1 : 1; p.down = { x: p.x, z: p.z, h: 0, vx, vz, vy: Math.min(3.2, v * .28), a: .08, w: 1.2 + v * .42, dir, yaw: a, to: dir + s * 1.571, t: 0, lie: 4 + Math.random() * 3, up: 0 }; p.at = null; p.go = 0; p.dodge = 0; }
+  tumble(i, p, dt) {
+    const q = p.down, W = this.w, L = 1.5708; q.t += dt; let f = 1;
+    if (!q.up) { q.w += 8 * Math.sin(Math.max(.2, q.a)) * dt; const was = q.a; q.a = Math.min(L, q.a + q.w * dt); if (q.a === L && was < L) this.landed?.(q); q.vy -= 9.8 * dt; q.h = Math.max(0, q.h + q.vy * dt); if (!q.h) q.vy = q.vy < -2 ? -q.vy * .2 : 0; const sp = Math.hypot(q.vx, q.vz), k = q.h ? 1 : Math.max(0, 1 - 6.5 * dt / (sp || 1)); q.vx *= k; q.vz *= k; q.x += q.vx * dt; q.z += q.vz * dt; const w = W.walls(q.x, q.z, .35); if (w) { q.x += w.nx * w.depth; q.z += w.nz * w.depth; q.vx *= .3; q.vz *= .3; } f = Math.min(1, q.a / L * 1.3); if (sp < .1 && q.a === L && q.t > q.lie) q.up = .001; }
+    else { q.up = Math.min(1, q.up + dt / 2.4); const s = q.up * q.up * (3 - 2 * q.up); q.a = L * (1 - s); f = 1 - s * s; if (q.up === 1) { p.yaw = q.yaw; p.back = { x: q.x, z: q.z }; p.am = 0; p.down = null; } }
+    q.yaw += (q.to - q.yaw) * Math.min(1, dt * 6); p.x = q.x; p.z = q.z; const y = W.surface(q.x, q.z).h, sn = Math.sin(q.dir), cs = Math.cos(q.dir), A = this.qa ||= new THREE.Quaternion(), Y = this.qb ||= new THREE.Quaternion(), hip = .95 * p.sz; A.setFromAxisAngle(this.tmp.set(cs, 0, -sn), q.a); Y.setFromAxisAngle(this.tmp.set(0, 1, 0), q.yaw); A.multiply(Y);
+    this.folk.put(i, q.x - sn * hip * Math.sin(q.a), y + q.h + .17 * Math.sin(q.a), q.z - cs * hip * Math.sin(q.a), 0, p.sz, p.ph, -f, A);
   }
   // Wheels and lamp glow follow their vehicles
   parts(P) {
@@ -65,27 +78,27 @@ export class Traffic {
     for (const v of this.list) { const dx = x - v.x, dz = z - v.z; if (dx * dx + dz * dz > 60) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw), lz = dx * s + dz * c, lx = dx * c - dz * s, al = Math.abs(Math.cos(yaw - v.yaw)), hx = v.t.W / 2 + .3 + (1 - al) * .6, hz = v.t.L / 2 + .3 + al * .65; if (Math.abs(lx) < hx && Math.abs(lz) < hz) { const px = hx - Math.abs(lx), pz = hz - Math.abs(lz), sx = px < pz ? Math.sign(lx) : 0, sz = px < pz ? 0 : Math.sign(lz); return { v, nx: sx * c + sz * s, nz: -sx * s + sz * c, depth: Math.min(px, pz), vx: s * v.v, vz: c * v.v }; } }
     return null;
   }
-  people() { const N = this.N = 46; this.folk = new People(this.scene, N); this.ped = Array.from({ length: N }, (_, i) => ({ r: null, ph: i * 1.7, sz: .93 + (i * 7 % 10) * .014 })); }
+  people() { const N = this.N = 18; this.folk = new People(this.scene, N); this.ped = Array.from({ length: N }, (_, i) => ({ r: null, ph: i * 1.7, sz: .93 + (i * 7 % 10) * .014 })); }
   walk(dt, P) {
     const R = this.w.route, zs = P.on ? this.w.zebras.filter(z => Math.abs(z.s - P.s) < 95) : [], W = this.w; this.folk.begin();
     this.ped.forEach((p, i) => {
-      if (i >= (this.crowd ?? 46)) p.r = null;
+      if (i >= (this.crowd ?? 18)) p.r = null;
       if (p.r) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 105 || (P.menu && d < 7)) p.r = null; }
-      if (!p.r && i < (this.crowd ?? 46)) for (let k = 0; k < 3 && !p.r; k++) {
-        if (i < 9 && zs.length) { const z = zs[Math.random() * zs.length | 0], d = Math.random() < .5 ? 1 : -1; p.r = R; p.w = R[z.i].w + 2.3; p.n = Math.max(1, Math.min(R.length - 1, z.i - d * (2 + Math.random() * 6 | 0))); p.home = z.s; p.d = d; }
+      if (!p.r && i < (this.crowd ?? 18)) for (let k = 0; k < 3 && !p.r; k++) {
+        if (i < 5 && zs.length) { const z = zs[Math.random() * zs.length | 0], d = Math.random() < .5 ? 1 : -1; p.r = R; p.w = R[z.i].w + 2.3; p.n = Math.max(1, Math.min(R.length - 1, z.i - d * (2 + Math.random() * 6 | 0))); p.home = z.s; p.d = d; }
         else { const a = Math.random() * 6.28, d = 14 + Math.random() * 80, L = W.sg.get(W.gk(Math.floor((P.x + Math.cos(a) * d) / 32), Math.floor((P.z + Math.sin(a) * d) / 32)));
-        if (L) { const [r, n] = L[Math.random() * L.length | 0]; p.r = r.p; p.w = r.w; p.n = n; } else if (P.on && P.x > -9500 && i < 20) { const q = this.at(Math.max(5, Math.min(W.length - 5, P.s + (Math.random() - .5) * 180))); p.r = W.route; p.n = q.i; p.w = q.w + 2.3; } p.home = null; p.d = Math.random() < .5 ? 1 : -1; }
-        if (p.r) { p.at = null; p.go = 0; p.cool = 0; p.turned = 0; p.jay = Math.random() < .04; p.t = Math.random(); p.off = (Math.random() < .5 ? -1 : 1) * (p.w * .5 - .35) * (p.r === W.route ? 1 : .55 + Math.random() * .4); p.edge = Math.abs(p.off); p.v = .8 + Math.random() * .7; p.dodge = 0; p.yaw = undefined;
+        if (L) { const [r, n] = L[Math.random() * L.length | 0]; p.r = r.p; p.w = r.w; p.n = n; } else if (P.on && P.x > -9500 && i < 8) { const q = this.at(Math.max(5, Math.min(W.length - 5, P.s + (Math.random() - .5) * 180))); p.r = W.route; p.n = q.i; p.w = q.w + 2.3; } p.home = null; p.d = Math.random() < .5 ? 1 : -1; }
+        if (p.r) { p.down = p.back = null; p.frozen = Math.random() < .4; p.at = null; p.go = 0; p.cool = 0; p.turned = 0; p.jay = Math.random() < .04; p.t = Math.random(); p.off = (Math.random() < .5 ? -1 : 1) * (p.w * .5 - .35) * (p.r === W.route ? 1 : .55 + Math.random() * .4); p.edge = Math.abs(p.off); p.v = .8 + Math.random() * .7; p.dodge = 0; p.yaw = undefined;
           if (p.r !== R) for (const c of [p.r[p.n - 1], p.r[p.n]]) { const n = W.near(c[0], c[1]); if (n && n.w >= 8 && n.d < n.w / 2 + 2.5) { p.r = null; break; } } }
       }
-      if (!p.r) return this.folk.gone(i);
-      const g = q => q.x === undefined ? q : [q.x, q.z], A = g(p.r[p.n - 1]), B = g(p.r[p.n]), dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz) || 1; p.cool -= dt; p.turned -= dt; if (p.at) this.crossing(dt, p, P); else p.t += p.v * p.d * dt / l; if (p.t > 1 || p.t < 0) { const n = p.n + Math.sign(p.t - .5); if (n < 1 || n > p.r.length - 1) { p.d *= -1; p.t = Math.max(0, Math.min(1, p.t)); } else { p.n = n; p.t = p.t > 1 ? 0 : 1;
+      if (!p.r) return this.folk.gone(i); if (p.down) return this.tumble(i, p, dt);
+      const g = q => q.x === undefined ? q : [q.x, q.z], A = g(p.r[p.n - 1]), B = g(p.r[p.n]), dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz) || 1; p.cool -= dt; p.turned -= dt; if (p.at) this.crossing(dt, p, P); else if (!p.back) p.t += p.v * p.d * dt / l; if (p.t > 1 || p.t < 0) { const n = p.n + Math.sign(p.t - .5); if (n < 1 || n > p.r.length - 1) { p.d *= -1; p.t = Math.max(0, Math.min(1, p.t)); } else { p.n = n; p.t = p.t > 1 ? 0 : 1;
           if (p.r === R) { if (p.home !== null && Math.abs(R[n].s - p.home) > 26) p.d = Math.sign(p.home - R[n].s); if (R[n].zebra && p.cool <= 0 && Math.random() < (p.home === null ? .4 : .6)) { p.at = R[n]; p.t = 1; p.wt = 0; p.go = 0; p.cool = 9; } else if (R[n].zebra) p.cool = Math.max(p.cool, 9); } } }
       const nx = dz / l, nz = -dx / l; let x = A[0] + dx * p.t + nx * p.off, z = A[1] + dz * p.t + nz * p.off;
       if (p.r !== R && !p.jay) { const n = W.near(x, z); if (n && n.w >= 8 && n.d < n.w / 2 + 1.2) { if (n.d < n.w / 2 - .2 || (p.turned > 0 && p.turned < 1)) p.r = null; else if (p.turned <= 0) { p.d *= -1; p.turned = 3; } } } // side-street walkers stop at the main road and turn back
       const ex = x - P.x, ez = z - P.z, near = Math.hypot(ex, ez), sd = ex * nx + ez * nz; // step aside for the bike
-      const want = near < 5 ? Math.sign(sd || p.off) * Math.max(0, 1.5 - Math.abs(sd)) : 0; p.dodge += (want - p.dodge) * Math.min(1, dt * 7); x += nx * p.dodge; z += nz * p.dodge; p.x = x; p.z = z; const still = p.at && !p.go; if (!still) p.ph += dt * (p.go ? 1.4 : p.v) * 5.2;
-      const y = W.surface(x, z).h, over = p.at ? p.go || -Math.sign(p.off) : 0, yaw = over ? Math.atan2(nx * over, nz * over) : Math.atan2(dx * p.d, dz * p.d); p.am = (p.am ?? 1) + ((still ? 0 : Math.min(1.1, (p.go ? 1.4 : p.v) * .8)) - (p.am ?? 1)) * Math.min(1, dt * 6); let turn = yaw - (p.yaw ?? yaw); turn -= Math.round(turn / 6.28319) * 6.28319; p.yaw = (p.yaw ?? yaw) + turn * Math.min(1, dt * 7); this.folk.put(i, x, y - .012 * p.am + Math.abs(Math.cos(p.ph)) * .022 * p.am, z, p.yaw, p.sz, p.ph, p.am);
+      const sp = Math.abs(P.v), see = P.horn ? 16 : 3 + sp * .3, quick = (P.horn ? 2.8 : p.frozen && sp > 6 ? .35 : 1.8) * dt, want = near < see ? Math.sign(sd || p.off) * Math.max(0, 1.5 - Math.abs(sd)) : 0; p.dodge += Math.max(-quick, Math.min(quick, want - p.dodge)); x += nx * p.dodge; z += nz * p.dodge; let home = null; if (p.back) { const bx = x - p.back.x, bz = z - p.back.z, bl = Math.hypot(bx, bz), go = 1.1 * dt; if (bl <= go) p.back = null; else { p.back.x += bx / bl * go; p.back.z += bz / bl * go; x = p.back.x; z = p.back.z; home = Math.atan2(bx, bz); } } p.x = x; p.z = z; const still = p.at && !p.go; if (!still) p.ph += dt * (p.go ? 1.4 : p.v) * 5.2;
+      const y = W.surface(x, z).h, over = p.at ? p.go || -Math.sign(p.off) : 0, yaw = home !== null ? home : over ? Math.atan2(nx * over, nz * over) : Math.atan2(dx * p.d, dz * p.d); p.am = (p.am ?? 1) + ((still ? 0 : Math.min(1.1, (p.go ? 1.4 : p.v) * .8)) - (p.am ?? 1)) * Math.min(1, dt * 6); let turn = yaw - (p.yaw ?? yaw); turn -= Math.round(turn / 6.28319) * 6.28319; p.yaw = (p.yaw ?? yaw) + turn * Math.min(1, dt * 7); this.folk.put(i, x, y - .012 * p.am + Math.abs(Math.cos(p.ph)) * .022 * p.am, z, p.yaw, p.sz, p.ph, p.am);
     });
     this.folk.end();
   }

@@ -110,6 +110,8 @@ game/                 The whole game
   specs.js            Bike data and paint colours
   bikes.js, hunter.js, classic.js, xpulse.js, himalayan.js, duke.js, gt.js
                       Bike models
+  tall.js             Parts the Himalayan and Xpulse share (mirrors, screens, tank top)
+  fall.js             Coming off the bike
   meters.js           Instruments (mirrors.js: mirrors)
   rider.js, hand.js   Rider's arms and hands
   traffic.js, vehicles.js, people.js
