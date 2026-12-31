@@ -82,10 +82,6 @@ export function visor({ add, both, up }, p) {
   both(e => { for (const [t, y] of [[.34, H - .02], [.7, H - .024]]) { const q = fn(e * t, y, .0052); add(new THREE.CylinderGeometry(.0072, .0072, .003, 18).rotateX(1.571), 'rubber', up, q); add(new THREE.CylinderGeometry(.0044, .0052, .004, 14).rotateX(1.571), 'steel', up, [q[0], q[1], q[2] + .002]); }
     for (let i = 0; i < 3; i++) { const a = fn(e * (.3 + i * .035), .044 + i * .011, .0012), b = fn(e * (.56 - i * .02), .05 + i * .011, .0012); line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .001, (a[2] + b[2]) / 2], b], .0019, 'hole'); } });
 }
-// Ignition lock with the key left in it, on the top yoke
-export function ignition({ add, spin }, z = -.03) {
-  add(lathe([[.0205, -.02], [.0205, .01], [.019, .0125], [.0135, .0132], [.0125, .0112], [0, .0112]], 'y', 34), 'black', spin, [0, .072, z]); add(lathe([[.0136, .0128], [.0146, .0138], [.0128, .0142], [.0126, .0125]], 'y', 34), 'steel', spin, [0, .072, z]); add(rbox(.0024, .016, .0085, .0006), 'steel', spin, [0, .091, z], [0, .5, 0]); add(rbox(.0072, .026, .021, .0034), 'plastic', spin, [0, .11, z], [0, .5, 0]); add(new THREE.TorusGeometry(.0085, .0011, 6, 26), 'steel', spin, [.002, .124, z - .004], [.5, .3, 0]);
-}
 // Hood over a round meter, with three screw bosses round the case
 export function hood({ add, clock }, R) {
   add(sheet((u, v) => { const a = .16 + u * 2.822, k = Math.sin(u * Math.PI) ** .5, r = R * (1.235 - .02 * v); return [Math.cos(a) * r, Math.sin(a) * r, -.045 + v * (.045 + .03 * k)]; }, 44, 8), 'plastic', clock).material.side = THREE.DoubleSide; add(tube(Array.from({ length: 31 }, (_, i) => { const a = .16 + i / 30 * 2.822, k = Math.sin(i / 30 * Math.PI) ** .5; return [Math.cos(a) * R * 1.215, Math.sin(a) * R * 1.215, .03 * k]; }), .0022, 60, 7), 'trim', clock);

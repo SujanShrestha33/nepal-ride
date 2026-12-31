@@ -6,7 +6,7 @@ import { Traffic } from './traffic.js';
 import { makeTrail } from './trail.js';
 import { Sound } from './audio.js';
 import { Things, KIND } from './things.js';
-import { loadPhotos, breath, tex, img } from './photo.js'; import { Saddle } from './saddle.js'; import { Mirrors } from './mirrors.js'; import { Fall } from './fall.js'; import { sculpt } from './hand.js'; import { picture } from './wear.js'; import { exposure, Puddles, skyLight, motes } from './light.js';
+import { loadPhotos, breath, tex, img } from './photo.js'; import { Saddle } from './saddle.js'; import { CityLight } from './city.js'; import { Mirrors } from './mirrors.js'; import { Fall } from './fall.js'; import { sculpt } from './hand.js'; import { picture } from './wear.js'; import { exposure, Puddles, skyLight, motes } from './light.js'; import { shafts } from './wild.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('nepalride.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nepalride.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
@@ -22,7 +22,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -.0
 const TIMES = {
   morning: { dir: [.62, .27, .35], sun: 0xffd29a, si: 3.5, hi: 1.12, hs: 0xc3d6ee, hg: 0x7d6f5e, top: 0x2c5f9f, hor: 0xc9d9e4, fog: .00016, exp: 1.55, night: 0, mist: 1, cloud: .3 },
   day: { dir: [.25, .85, .5], sun: 0xfff4e2, si: 3.5, hi: 1.6, hs: 0xcfe4f8, hg: 0x8d7f68, top: 0x2a5f9f, hor: 0xbdd2e2, fog: .00012, exp: 1.14, night: 0 },
-  evening: { dir: [-.78, .2, .42], sun: 0xff9d56, si: 3.2, hi: 1.05, hs: 0xb7b3cf, hg: 0x7d5f4a, top: 0x41609c, hor: 0xeab48c, fog: .00017, exp: 1.7, night: .35, mist: 1 },
+  evening: { dir: [-.78, .29, .42], sun: 0xffb873, si: 4.2, hi: 1.35, hs: 0xbcc2cc, hg: 0x7d6e50, top: 0x41639f, hor: 0xecc094, fog: .00017, exp: 1.86, night: .35, mist: 1 },
   night: { dir: [.4, .6, .45], sun: 0x8fa8d8, si: .42, hi: .3, hs: 0x5c74a8, hg: 0x2a2530, top: 0x060c1c, hor: 0x1b2740, fog: .00022, exp: 1.65, night: 1 },
 };
 const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3() }, night: { value: 0 }, t: { value: 0 }, pho: { value: null }, dusk: { value: 0 }, cl: { value: 1 } };
@@ -70,16 +70,16 @@ function buildHimal(f, id = 'kathmandu') { // the real skyline: heights for 230 
 // ---- state ----
 const PLACES = [['asan', 'Asan', 'Old-town gallis', 'Asan Tol', 1], ['durbar', 'Basantapur', 'Temple square lanes', 'Basantapur Durbar', 0], ['swayambhu', 'Swayambhu', 'Ring Road', 'Swayambhu', 1], ['kalanki', 'Kalanki', 'City exit traffic', 'Kalanki', 1], ['pass', 'Nagdhunga pass', 'Himalaya view, hairpins', 'Nagdhunga Pass', 1], ['naubise', 'Naubise', 'Prithvi Highway', 'Naubise', 1],
   ['chame', 'Chame', 'Real road to Manang, 30 km', 'Chame', 1, 'manang'], ['pisang', 'Pisang', 'Pine forest, Annapurna II', 'Lower Pisang', 1, 'manang'], ['braka', 'Braka', 'Stone village, high peaks', 'Braka', 1, 'manang'],
-  ['mustang', 'Mustang valley', 'Dusty, long straights', '', 1, 'mustang'], ['forest', 'Forest hills', 'Tight bends, jumps, streams', '', 1, 'forest']]; // the last item is the map, when it is not Kathmandu
+  ['pines', 'Pine road', 'Tar road, tall pines, river', '', 1, 'pines'], ['mustang', 'Mustang valley', 'Red cliffs, river canyon', '', 1, 'mustang'], ['forest', 'Forest hills', 'Tight bends, jumps, streams', '', 1, 'forest']]; // the last item is the map, when it is not Kathmandu
 const REAL = new Set(['manang']);
-const S = { bikeId: store.get('bike', 'hunter'), color: store.get('color', 0), place: 'asan', time: 'morning', mode: 'menu', odo: store.get('odo', 1240), trip: 0, fuel: .82, manual: store.get('manual', true), auto: false, lightOn: false, dirT: 1 };
+const S = { bikeId: store.get('bike', 'hunter'), color: store.get('color', 0), place: 'asan', time: 'morning', mode: 'menu', odo: store.get('odo', 1240), trip: 0, fuel: .82, manual: store.get('manual', true), auto: false, lightOn: false, dirT: 1, key: false, run: true, press: 0, sweep: 0 }; // key: ignition on; run: red engine switch at run
 if (!SPECS[S.bikeId]) S.bikeId = 'hunter'; S.color %= SPECS[S.bikeId].colors.length;
 const B = { x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, lean: 0, steer: 0, input: 0, gear: 1, rpm: 1000, shift: 0, thr: 0, brk: 0, pitch: 0, uf: 0, ur: 0, vf: 0, vr: 0, wf: 0, wr: 0, load: 1, hitT: 0, gv0: 0, stall: 0, slide: 0, slideV: 0, spin: 0, over: 0, bang: 0, floor: 0, wf1: false, wr1: false, brush: false, seen: null, dead: false, crank: 0, crash: 0, kind: 0, near: null, rough: 0, dir: 1, s: 0 };
 let world, traffic, bike, rider, sound = new Sound(), night = 0;
 const coarse = matchMedia('(pointer:coarse)'), tip = (key, button) => coarse.matches ? button : key; // hints name the on-screen buttons where those are shown
 const keys = {}, touch = { l: 0, r: 0, g: 0, b: 0 }, look = { x: 0, y: 0, t: 0 };
 
-const saddle = new Saddle(renderer), mirrors = new Mirrors(renderer, scene, dome); const pools = new Puddles(renderer, scene, mirrors); let wetT = -9, wetN = false;
+const saddle = new Saddle(renderer), mirrors = new Mirrors(renderer, scene, dome); const pools = new Puddles(renderer, scene, mirrors), cityLight = new CityLight(renderer); let wetT = -9, wetN = false;
 function setBike(id, color) {
   saddle.clear(); if (bike) { scene.remove(bike.root); bike.body.remove(rider.g); bike.dispose(); } S.bikeId = id; S.color = color; bike = buildBike(id, color); rider.dress(bike.colors); bike.body.add(rider.g); scene.add(bike.root); slimShadow(bike.root); store.set('bike', id); store.set('color', color); sound.bike(id, SPECS[id]);
 }
@@ -90,6 +90,7 @@ function breathe(dt) {
   air.top = ease(air.top, air.want, .15, dt); scene.fog.density = (air.on ? Math.max(1, Math.round(air.top)) : 0) + air.d * 1000 * (world?.trail?.air || 1);
 }
 function setTime(t) {
+  if (rays) rays.u.amt.value = 0;
   S.time = t; const T = TIMES[t]; night = T.night; sun.color.set(T.sun); sun.intensity = T.si; hemi.intensity = T.hi * .5; hemi.color.set(T.hs); hemi.groundColor.set(T.hg); skyU.top.value.set(T.top); skyU.hor.value.set(T.hor); skyU.sunC.value.set(T.sun); skyU.sunD.value.set(...T.dir).normalize(); skyU.night.value = T.night; skyU.dusk.value = t === 'evening' ? 1 : t === 'morning' ? .35 : 0; scene.fog.color.set(T.hor); air.d = T.fog; air.on = !!T.mist; skyU.cl.value = T.cloud ?? 1; breathe(0); renderer.toneMappingExposure = exposure(T.exp, t); skyLight(probe, T, skyU.sunD.value, T.hi * .5);
   world?.setNight(T.night); S.lightOn = T.night > .2; const o = envRT; envRT = pmrem.fromScene(envScene, 0, .1, 100); scene.environment = envRT.texture; scene.environmentIntensity = .85; o?.dispose();
 }
@@ -106,7 +107,7 @@ async function travel(id) {
 function useMap(id) {
   if (!maps[id]) { const d = ready[id] || makeTrail(id, maps.kathmandu.far); if (ready[id]) buildHimal(d.far, id); delete ready[id]; d.tex = maps.kathmandu.tex; maps[id] = new World(d, scene); maps[id].buildFar(); }
   if (world === maps[id] && $('prog').childElementCount) return;
-  if (world !== maps[id]) { world?.hide(); world = maps[id]; world.farMesh.visible = true; for (const k in himals) himals[k].visible = k === (himals[id] ? id : 'kathmandu'); himal = himals[id] || himals.kathmandu; cam.far = world.trail?.real ? 30000 : 16000; cam.updateProjectionMatrix(); if (traffic) { traffic.clear(); traffic.w = world; } world.setNight(night); rcx = 1e9; B.near = null; place = ''; S.auto = S.pass = false; dust?.clear(); }
+  if (world !== maps[id]) { world?.hide(); world = maps[id]; world.farMesh.visible = true; for (const k in himals) himals[k].visible = k === (himals[id] ? id : 'kathmandu'); himal = himals[id] || himals.kathmandu; cam.far = world.trail?.real ? 30000 : 16000; cam.updateProjectionMatrix(); if (traffic) { traffic.clear(); traffic.w = world; } world.setNight(night); if (rays) rays.u.amt.value = 0; rcx = 1e9; B.near = null; place = ''; S.auto = S.pass = false; dust?.clear(); }
   $('prog').replaceChildren(...(world.trail?.marks || MARKS).map(([n, p]) => { const e = document.createElement('span'); e.textContent = n; e.style.left = p + '%'; return e; }));
 }
 function teleport(id) {
@@ -117,8 +118,14 @@ function teleport(id) {
   else { let b = null, d = 1e9; for (const r of world.roads) if (r.c) for (let k = 2; k < r.p.length - 2; k++) { const e = Math.hypot(r.p[k][0] - t[1], r.p[k][1] - t[2]) + (r.w < 2.6 ? 60 : 0); if (e < d) { d = e; b = [r.p[k], r.p[k + 1]]; } } Object.assign(B, { x: b[0][0], z: b[0][1], yaw: Math.atan2(b[1][0] - b[0][0], b[1][1] - b[0][1]) }); }
   settle(); traffic.clear();
 }
+// The engine only runs with the key turned on and the red switch at run
+const live = () => S.key && S.run;
+function turnKey() { S.key = !S.key; sound.tick(S.key ? 1 : .8); if (S.key) { S.sweep = 1.25; sound.pump(); } else { S.sweep = 0; sound.hush(); cutEngine(); } }
+function killSwitch() { S.run = !S.run; sound.tick(1.35, .8); if (!S.run) cutEngine(); }
+function cutEngine() { if (!B.dead && B.crash <= 0) jolt.vp -= Math.min(.35, B.v * .02); B.dead = true; B.crank = B.stall = 0; S.auto = false; }
+function starter() { S.press = .3; if (!B.dead || B.crank > 0 || B.crash > 0) return; if (!live()) return toast(S.key ? tip('The red engine switch is off. Press K.', 'The engine switch is off. Tap Kill.') : tip('Turn the key on first. Press I.', 'Turn the key on first. Tap Key.')); if (S.manual && !S.auto && B.gear > 1 && rpmIn(B.gear) < bike.spec.idle * .9) return toast(`Still in gear ${B.gear}. Shift down to 1 or N first.`); B.crank = .75; S.press = .75; sound.starter(); }
 // gear 0 is neutral. A new ride starts there; in automatic there is no neutral.
-function settle(gear = 0) { Object.assign(B, { v: 0, vy: 0, lean: 0, steer: 0, input: 0, gear: S.manual ? gear : 1, cut: 0, clu: 0, thrE: 0, shift: 0, shiftN: 1, free: false, crash: 0, slip: 0, lug: 0, uf: 0, ur: 0, vf: 0, vr: 0, wf: 0, wr: 0, load: 1, hitT: 0, gv0: 0, stall: 0, slide: 0, slideV: 0, spin: 0, over: 0, bang: 0, floor: 0, wf1: false, wr1: false, brush: false, seen: null, dead: false, crank: 0, rough: 0, air: false, gv: 0 }); B.y = world.surface(B.x, B.z).h; sense(); B.dir = B.near && Math.sin(B.yaw) * B.near.dx + Math.cos(B.yaw) * B.near.dz < 0 ? -1 : 1; snap = true; }
+function settle(gear = 0) { Object.assign(B, { v: 0, vy: 0, lean: 0, steer: 0, input: 0, gear: S.manual ? gear : 1, cut: 0, clu: 0, thrE: 0, shift: 0, shiftN: 1, free: false, crash: 0, slip: 0, lug: 0, uf: 0, ur: 0, vf: 0, vr: 0, wf: 0, wr: 0, load: 1, hitT: 0, gv0: 0, stall: 0, slide: 0, slideV: 0, spin: 0, over: 0, bang: 0, floor: 0, wf1: false, wr1: false, brush: false, seen: null, dead: !live(), crank: 0, rough: 0, air: false, gv: 0 }); B.y = world.surface(B.x, B.z).h; sense(); B.dir = B.near && Math.sin(B.yaw) * B.near.dx + Math.cos(B.yaw) * B.near.dz < 0 ? -1 : 1; snap = true; }
 function sense() { const u = world.surface(B.x, B.z); B.kind = u.kind; const n = u.near; if (n) { const r = world.route[n.i]; n.dx = r.dx; n.dz = r.dz; n.off = (B.x - r.x) * r.dz - (B.z - r.z) * r.dx; B.s = n.s; const f = Math.sin(B.yaw) * r.dx + Math.cos(B.yaw) * r.dz; if (Math.abs(f) > .4) B.dir = Math.sign(f); } B.near = n; B.patch = n && n.d < n.w / 2 ? world.patchAt(n.s, n.off) : null; return u; }
 
 // ---- riding ----
@@ -130,8 +137,8 @@ function controls(dt) {
   if (pad) { const a = pad.axes[0] || 0; if (Math.abs(a) > .12) st += a; g = Math.max(g, pad.buttons[7]?.value || 0); b = Math.max(b, pad.buttons[6]?.value || 0); }
   if (pad) for (const [b, c] of [[5, 'KeyE'], [4, 'KeyQ']]) { const on = !!pad.buttons[b]?.pressed; if (on && !padWas[b]) act(c); padWas[b] = on; }
   if (S.auto) { if (st || b || !B.near || B.near.d > 30) { S.auto = false; toast('Cruise off'); } else [st, g, b] = cruise(); }
-  // A stalled engine stays in its gear. It starts again on a fresh throttle, once the rider has shifted down to first or neutral (or is rolling fast enough).
-  if (B.dead && !(B.crank > 0)) { if (S.auto || !S.manual) wake(); else if (g > .1 && !S.gWas) { if (B.gear > 1 && rpmIn(B.gear) < bike.spec.idle * .9) toast(`Still in gear ${B.gear}. Shift down to 1 or N first.`); else { B.crank = .75; sound.starter(); } } } S.gWas = g > .1;
+  // A dead engine needs the starter button. With automatic gears a fresh throttle presses it for you.
+  if (B.dead && !(B.crank > 0) && (S.auto ? live() : g > .1 && !S.gWas)) { if (S.auto || !S.manual) starter(); else toast(live() ? tip('Engine is off. Press B to start it.', 'Engine is off. Tap Start.') : S.key ? tip('The red engine switch is off. Press K.', 'The engine switch is off. Tap Kill.') : tip('Turn the key on first. Press I.', 'Turn the key on first. Tap Key.')); } S.gWas = g > .1;
   // The wrist opens the last half of the throttle gradually
   st = clamp(st, -1, 1); B.input = S.auto ? st : ease(B.input, st, st === 0 ? 7 : 3.4, dt); B.thr = ease(B.thr, g, g < B.thr ? 12 : B.thr < .45 || !B.gear || S.auto ? 6 : 1.1, dt); B.brk = ease(B.brk, b, 11, dt);
 }
@@ -176,7 +183,7 @@ const torqueAt = r => { const t = bike.spec.torque; if (r <= t[0][0]) return t[0
 // The rider may force a downshift at any speed: the engine over-revs and drags the rear wheel. The automatic gearbox never does.
 function shiftTo(g) { g = clamp(g, S.manual && !S.auto ? 0 : 1, bike.spec.gears.length); if (g === B.gear || B.shift > 0) return; const r = B.v / (6.2832 * bike.spec.rr) * 60 * bike.spec.gears[g - 1]; if ((g < B.gear || !B.gear) && r > bike.spec.red * 1.03) { if (!S.manual || S.auto) return; sound.thud(.3); } const down = g < B.gear; B.up = !down; sound.gear(B.gear, g); B.gear = g; B.shift = B.shiftN = B.v < 1 ? .2 : down ? .32 : .38; B.stall *= .4; }
 const rpmIn = g => B.v / (6.2832 * bike.spec.rr) * 60 * bike.spec.gears[g - 1];
-function wake() { let g = B.gear; if (!S.manual || S.auto) { g = 1; while (g < bike.spec.gears.length && rpmIn(g) > bike.spec.red * .6) g++; } B.dead = false; B.crank = B.stall = 0; B.gear = g; B.rpm = bike.spec.idle * 1.3; }
+function wake() { if (!live()) { B.crank = 0; return; } let g = B.gear; if (!S.manual || S.auto) { g = 1; while (g < bike.spec.gears.length && rpmIn(g) > bike.spec.red * .6) g++; } B.dead = false; B.crank = B.stall = 0; B.gear = g; B.rpm = bike.spec.idle * 1.3; }
 // Front and rear suspension. w = wheel height over the smooth road, u = frame height over the same line, both 0 with the rider sitting still.
 function springs(dt, hf, hr, acc) {
   // Squeezing gets much stiffer on a fast hit, as in a real fork, so speed makes a bump worse.
@@ -233,7 +240,7 @@ function step(dt) {
   else { B.thrE = B.thr; const gap = B.rpm - target; if (B.free && B.v > 2 && Math.abs(gap) > 250) { const j = clamp(gap / s.red, -.4, .4); B.vf += j * .55; B.vr -= j * .55; } B.rpm = ease(B.rpm, target + (B.v < .3 ? B.thr * s.red * .1 : 0), lerp(15, 5, B.clu), dt); } B.free = free; // the gear bites: the crank is dragged to road speed and the bike nods
   if ((!S.manual || S.auto) && B.shift <= -.18) { const hold = B.thr < .1 ? clamp(-B.pitch * 6 - .2, 0, .5) : 0, climb = B.thr > .3 ? clamp(B.pitch * 1.2, 0, .12) : 0, up = s.red * (lerp(.52, .95, B.thr) + hold * .7), dn = s.red * (lerp(.27, .5, B.thr) + hold * .4 + climb); if (wheelR > up && B.gear < s.gears.length) shiftTo(B.gear + 1); else if (B.gear > 1 && wheelR < dn && B.v / (6.2832 * s.rr) * 60 * s.gears[B.gear - 2] < s.red * .93) shiftTo(B.gear - 1); }
   let F = 0; const lug = B.gear > 1 && wheelR < s.idle * 1.35 ? clamp(wheelR / (s.idle * 1.35), .3, 1) : 1; B.lug = free ? 0 : Math.max(B.thr > .2 ? 1 - lug : 0, B.stall); if (!free) F += torqueAt(B.rpm) * Math.pow(B.thr, 1.25) * G / s.rr * .88 * lug; if (wheelR > s.red && !B.dead) { F = Math.min(F, 0); if (B.thr > .5) B.rpm = s.red * (.965 + Math.random() * .035); } // rev limiter; pulling away in a high gear only makes the engine labour
-  if (B.v > .4) F -= (1 - B.thr) * (.1 + .32 * B.rpm / s.red) * torqueAt(4000) * G / s.rr * (free ? .2 : 1);
+  if (B.v > .4) F -= (1 - B.thr) * (.1 + .32 * B.rpm / s.red) * torqueAt(4000) * G / s.rr * (B.dead && !live() ? .75 : free ? .2 : 1);
   const wet = B.wet = inFord(), pt = B.patch, C = pt && PATCH[pt.type], mu = (C ? Math.min(grip(), C.mu + s.dirt * C.dirt) : grip()) * (S.auto ? 1 : .6 + .4 * Math.min(1, B.load)), lat = B.steer * B.v * B.v / 9.81 / mu; F = Math.min(F, m * 9.8 * .72 * mu); const over = free ? 0 : clamp((wheelR / s.red - 1.02) * 1.8, 0, 1); F -= over * m * 9.8 * .36 * mu; const roll = (wet ? .16 : B.kind === 4 ? .034 - s.dirt * .012 : B.kind === 3 ? .075 - s.dirt * .035 : B.kind === 2 ? .026 : .017) * m * 9.8 + (C ? C.drag * m * 9.8 : 0);
   F -= .5 * 1.06 * s.cda * B.v * Math.abs(B.v) + (Math.abs(B.v) > .05 ? Math.sign(B.v) * roll : 0); F -= m * 9.8 * Math.sin(B.pitch); const a1 = F / (m + 14 + (free ? 0 : s.inertia * G * G / (s.rr * s.rr))), a0 = a1 > 0 ? a1 * PACE : a1, br = B.brk * 8.3 * mu * Math.sqrt(Math.max(.2, 1 - (lat * .85) ** 2)); // spinning engine parts make the low gears slower than the torque alone suggests
   if (B.v > .25) B.v = Math.max(0, B.v + (a0 - br) * dt); else if (B.brk > .5) B.v = ease(B.v, -1.1, 3, dt); else if (B.thr < .05 || N || B.dead) B.v = ease(B.v, 0, 8, dt); else B.v += B.dead ? 0 : Math.max(0, a0 + 1) * dt; const acc = a0 - (B.v > .25 ? br : 0);
@@ -283,7 +290,7 @@ function respawn() { // back on the closest road, facing the way you were going
 }
 
 // ---- dust and splashes ----
-let dust = null, things = null, haze = null;
+let dust = null, things = null, haze = null, rays = null;
 function makeDust() {
   const N = 110, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), inf = new Float32Array(N * 2), col = new Float32Array(N * 3), P = Array.from({ length: N }, () => ({ life: 0 })); let next = 0, owe = 0;
   for (const [k, a, n] of [['position', pos, 3], ['inf', inf, 2], ['tint', col, 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
@@ -323,6 +330,7 @@ const jolt = { p: 0, r: 0, vp: 0, vr: 0, y: 0 }; function knock(k, side = 0) { j
 function settleHead(dt) { for (const [q, v] of [['p', 'vp'], ['r', 'vr']]) { jolt[v] += (-jolt[q] * 420 - jolt[v] * 17) * dt; jolt[q] = clamp(jolt[q] + jolt[v] * dt, -.14, .14); } jolt.y = ease(jolt.y, 0, 9, dt); }
 
 // ---- HUD ----
+const lit = (k, on) => document.querySelector(`[data-act=${k}]`).setAttribute('aria-pressed', !!on); // a yellow button is one that is on
 let toastT = 0; function toast(t) { $('toast').textContent = t; $('toast').className = 'on'; toastT = 2.6; }
 let roadCache = [], rcx = 1e9, rcz = 1e9;
 function drawMap(g, cx, cy, r, scale = .5, plain) {
@@ -338,12 +346,14 @@ function hud(dt, t) {
   toastT -= dt; if (toastT < 0) $('toast').className = ''; meterT -= dt; hudT -= dt;
   if (meterT < 0) {
     meterT = .06; const hr = { morning: 7, day: 12, evening: 17, night: 20 }[S.time], mn = Math.floor(t / 20) + 12, time = `${(hr + Math.floor(mn / 60) - 1) % 12 + 1}:${String(mn % 60).padStart(2, '0')}`; const bl = Math.sin(t * 9) > 0;
-    bike.draw({ kmh: Math.abs(B.v) * 3.6, rpm: B.rpm, gear: S.mode === 'menu' ? 0 : B.gear, fuel: S.fuel, odo: S.odo, trip: S.trip, time, high: S.lightOn, left: bl && B.input < -.35, right: bl && B.input > .35, nav: bendAhead(), map: (g, x, y, r) => drawMap(g, x, y, r, .55, true) });
+    const lit = S.mode === 'menu' || S.key, sw = S.sweep > 0 && Math.abs(B.v) < 1 ? Math.sin(Math.min(1, (1.25 - S.sweep) / 1.1) * Math.PI) : 0, dash = ['xpulse', 'duke', 'himalayan'].includes(S.bikeId); // key on: needles swing to the end and back
+    bike.draw({ dark: lit ? 0 : dash ? .94 : .6, kmh: Math.max(Math.abs(B.v) * 3.6, sw * (S.bikeId === 'gt' ? 200 : 160)), rpm: Math.max(B.rpm, sw * bike.spec.red), gear: S.mode === 'menu' ? 0 : B.gear, fuel: S.fuel, odo: S.odo, trip: S.trip, time, high: S.lightOn && lit, left: lit && bl && B.input < -.35, right: lit && bl && B.input > .35, nav: bendAhead(), map: (g, x, y, r) => drawMap(g, x, y, r, .55, true) });
   }
+  if (S.press > 0) S.press -= dt; if (S.sweep > 0) S.sweep -= dt;
   if (hudT < 0 && S.mode === 'ride') {
     hudT = .1; const g = $('map').getContext('2d'); g.clearRect(0, 0, 320, 320); drawMap(g, 160, 190, 160, .62); const n = world.placeAt(B.x, B.z); if (n && n !== place) { place = n; $('place').textContent = n; $('place').classList.remove('pop'); void $('place').offsetWidth; $('place').classList.add('pop'); }
     const gr = Math.round(Math.tan(B.pitch) * 100); $('alt').textContent = `${Math.round(B.y)} m above sea level` + (Math.abs(gr) > 2 ? `, ${Math.abs(gr)}% ${gr > 0 ? 'uphill' : 'downhill'}` : '') + (B.patch ? ', ' + PATCH[B.patch.type].name : '');
-    const up = B.v / (6.2832 * bike.spec.rr) * 60 * (bike.spec.gears[B.gear - 1] || 0) / bike.spec.red, h = B.crash > 0 ? '' : B.crank > 0 ? 'Starting' : B.dead ? (B.gear > 1 && rpmIn(B.gear) < bike.spec.idle * .9 ? tip('Stalled: shift down to 1 (Q)', 'Stalled: tap Gear \u2212 down to 1') : 'Press the throttle to restart') : S.manual && !S.auto ? (!B.gear ? tip('Neutral: E for first gear', 'Neutral: tap Gear + for first') : up > .86 && B.gear < bike.spec.gears.length ? tip('Shift up (E)', 'Shift up: Gear +') : B.gear > 1 && up < .24 ? tip('Shift down (Q)', 'Shift down: Gear \u2212') : '') : ''; if (h) $('shift').textContent = h; $('shift').className = h ? 'on' : ''; $('prog').style.setProperty('--p', B.near ? B.s / world.length * 100 : $('prog').style.getPropertyValue('--p')); if ((hudT += 0) && Math.random() < .02) store.set('odo', S.odo);
+    const up = B.v / (6.2832 * bike.spec.rr) * 60 * (bike.spec.gears[B.gear - 1] || 0) / bike.spec.red, h = B.crash > 0 ? '' : !S.key ? tip('Turn the key: I', 'Turn the key: tap Key') : !S.run ? tip('Engine switch is off: K', 'Engine switch is off: tap Kill') : B.crank > 0 ? 'Starting' : B.dead ? (!S.manual ? 'Press the throttle to start' : B.gear > 1 && rpmIn(B.gear) < bike.spec.idle * .9 ? tip('Stalled: shift down to 1 (Q)', 'Stalled: tap Gear \u2212 down to 1') : tip('Start the engine: B', 'Start the engine: tap Start')) : S.manual && !S.auto ? (!B.gear ? tip('Neutral: E for first gear', 'Neutral: tap Gear + for first') : up > .86 && B.gear < bike.spec.gears.length ? tip('Shift up (E)', 'Shift up: Gear +') : B.gear > 1 && up < .24 ? tip('Shift down (Q)', 'Shift down: Gear \u2212') : '') : ''; if (h) $('shift').textContent = h; $('shift').className = h ? 'on' : ''; lit('KeyI', S.key); lit('KeyK', !S.run); lit('KeyF', S.auto); $('prog').style.setProperty('--p', B.near ? B.s / world.length * 100 : $('prog').style.getPropertyValue('--p')); if ((hudT += 0) && Math.random() < .02) store.set('odo', S.odo);
   }
 }
 
@@ -355,8 +365,9 @@ addEventListener('keydown', e => {
 function gears(manual) { S.manual = manual; store.set('manual', manual); }
 function act(c) {
   if (c === 'KeyE') { gears(true); shiftTo(B.gear + 1); } else if (c === 'KeyQ') { gears(true); shiftTo(B.gear - 1); } else if (c === 'KeyM') { gears(!S.manual); toast(S.manual ? 'Manual gears: E up, Q down, N below first' : 'Automatic gears'); }
-  else if (c === 'KeyL') { S.lightOn = !S.lightOn; } else if (c === 'KeyR') respawn(); else if (c === 'KeyT') { const k = Object.keys(TIMES); setTime(k[(k.indexOf(S.time) + 1) % 4]); toast(S.time[0].toUpperCase() + S.time.slice(1)); }
-  else if (c === 'KeyF') { if (B.near && B.near.d < 20) { S.auto = !S.auto; toast(S.auto ? 'Cruise on. Steer or brake to take over.' : 'Cruise off'); } else toast('Cruise works on the main road'); } else if (c === 'KeyN') { sound.mute(!sound.muted); toast(sound.muted ? 'Sound off' : 'Sound on'); }
+  else if (c === 'KeyI') turnKey(); else if (c === 'KeyK') killSwitch(); else if (c === 'KeyB') starter();
+  else if (c === 'KeyL') { S.lightOn = !S.lightOn; sound.tick(1.5, .5); } else if (c === 'KeyR') respawn(); else if (c === 'KeyT') { const k = Object.keys(TIMES); setTime(k[(k.indexOf(S.time) + 1) % 4]); toast(S.time[0].toUpperCase() + S.time.slice(1)); }
+  else if (c === 'KeyF') { if (!live()) toast(S.key ? tip('The red engine switch is off. Press K.', 'The engine switch is off. Tap Kill.') : tip('Turn the key on first. Press I.', 'Turn the key on first. Tap Key.')); else if (B.near && B.near.d < 20) { S.auto = !S.auto; toast(S.auto ? 'Cruise on. Steer or brake to take over.' : 'Cruise off'); } else toast('Cruise works on the main road'); } else if (c === 'KeyN') { sound.mute(!sound.muted); toast(sound.muted ? 'Sound off' : 'Sound on'); }
 }
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let drag = null; $('view').addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; $('view').setPointerCapture(e.pointerId); }); $('view').addEventListener('pointermove', e => { if (!drag) return; look.x = clamp(look.x + (e.clientX - drag[0]) * .006, -3.1, 3.1); look.y = clamp(look.y + (e.clientY - drag[1]) * .004, -.5, .7); look.t = 1.6; drag = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, () => { drag = null; });
@@ -374,9 +385,9 @@ function specs() {
   $('colors').replaceChildren(...s.colors.map(([n, c, a], i) => { const b = document.createElement('button'), h = v => '#' + v.toString(16).padStart(6, '0'); b.style.background = `linear-gradient(135deg, ${h(c)} 62%, ${h(a)} 62%)`; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === S.color); b.onclick = () => { setBike(S.bikeId, i); specs(); }; return b; }));
 }
 function mode(m) { S.mode = m; document.body.dataset.mode = m; }
-function ride() { sound.start(S.bikeId, SPECS[S.bikeId]); sound.a.resume(); mode('ride'); snap = true; place = ''; document.activeElement?.blur(); if (!store.get('seenGears', 0)) { store.set('seenGears', 1); $('help').classList.add('on'); setTimeout(() => $('help').classList.remove('on'), 9000); } }
+function ride() { S.key = false; S.run = true; S.sweep = 0; settle(); sound.start(S.bikeId, SPECS[S.bikeId]); sound.a.resume(); mode('ride'); snap = true; place = ''; document.activeElement?.blur(); if (!store.get('seenGears', 0)) { store.set('seenGears', 1); $('help').classList.add('on'); setTimeout(() => $('help').classList.remove('on'), 9000); } }
 function pause(p) { if (p) { mode('pause'); if (sound.on) sound.a.suspend(); store.set('odo', S.odo); $('resume').focus(); } else { if (sound.on) sound.a.resume(); mode('ride'); } }
-$('ride').onclick = ride; $('resume').onclick = () => pause(false); $('garage').onclick = () => { settle(); S.auto = false; mode('menu'); menu(); }; document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'ride') pause(true); });
+$('ride').onclick = ride; $('resume').onclick = () => pause(false); $('garage').onclick = () => { S.key = false; S.run = true; settle(); S.auto = false; mode('menu'); menu(); }; document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'ride') pause(true); });
 
 // ---- loop ----
 let last = 0, frames = 0, ft = 0, simT = 0, avg = 1 / 60, owed = 0, radius = 640, pr = 1, resize = true;
@@ -399,8 +410,11 @@ function place3D(dt) {
   rider.g.visible = S.mode !== 'menu'; if (rider.g.visible) { r.updateMatrixWorld(true); if (down) { off.pose(); rider.pose(off.rig, .1); } else rider.pose(bike, clamp(.32 + B.v * .012 + B.pitch * 1.6, .12, .85)); }
   // Looking around, or lying on the road: show the whole bike
   if (S.mode !== 'menu' && saddle.bike !== bike) saddle.prep(bike, rider); saddle.show(S.mode !== 'menu' && !(B.crash > 0) && !keys.KeyV && Math.abs(look.x) < .2 && Math.abs(look.y) < .12);
-  bike.light.intensity = S.lightOn ? 40 + night * 260 : 0; bike.mat.lamp.emissiveIntensity = S.lightOn ? 2.6 : .35; bike.mat.tail.emissiveIntensity = B.brk > .1 ? 3 : .4 + night;
-  const wink = S.mode !== 'menu' && performance.now() % 700 < 380; bike.mat.blinkL.emissiveIntensity = wink && B.input < -.35 ? 3 : 0; bike.mat.blinkR.emissiveIntensity = wink && B.input > .35 ? 3 : 0;
+  { const q = bike.turn ||= { k: S.key ? 1 : 0, r: S.run ? 1 : 0, p: 0 }; q.k = ease(q.k, S.key ? 1 : 0, 16, dt || .001); q.r = ease(q.r, S.run ? 1 : 0, 34, dt || .001); q.p = ease(q.p, S.press > 0 ? 1 : 0, 34, dt || .001); bike.turns(q.k, q.r, q.p); }
+  const power = S.mode === 'menu' || S.key, lamp = S.lightOn && power, dip = B.crank > 0 ? .45 : 1; // the starter pulls the lights down
+  { const town = !world?.trail && B.x > -9000; bike.light.intensity = lamp ? (14 + night * night * (town ? 115 : 290)) * dip : 0; bike.light.penumbra = town ? 1 : .6; bike.light.angle = town ? .62 : .5; } // under street lamps the beam is weaker and has no hard edge
+  bike.mat.lamp.emissiveIntensity = lamp ? 2.6 * dip : .35; bike.mat.tail.emissiveIntensity = !power ? .05 : B.brk > .1 ? 3 : .4 + night;
+  const wink = power && S.mode !== 'menu' && performance.now() % 700 < 380; bike.mat.blinkL.emissiveIntensity = wink && B.input < -.35 ? 3 : 0; bike.mat.blinkR.emissiveIntensity = wink && B.input > .35 ? 3 : 0;
   bike.stand.rotation.x += ((S.mode === 'menu' ? 0 : 1.42) - bike.stand.rotation.x) * Math.min(1, dt * 6);
 }
 function frame(now) {
@@ -421,9 +435,9 @@ function tune(fps) {
 }
 function tick(dt, t) {
   breathe(dt);
-  if (S.mode === 'ride') { controls(dt); const n = Math.ceil(dt / .012); for (let i = 0; i < n; i++) step(dt / n); lookAhead(); } if (S.mode !== 'pause') traffic.update(S.mode === 'ride' ? dt : Math.min(dt, .02), { x: B.x, z: B.z, s: B.near ? B.s : traffic.lastS ?? 0, on: !!B.near && B.near.d < 12, v: B.v, dir: B.dir, off: B.near?.off ?? 99, horn: !!keys.KeyH, fallen: B.crash > 0 && off.on ? off.p : null, menu: S.mode === 'menu' }); traffic.lastS = B.s;
+  if (S.mode === 'ride') { controls(dt); const n = Math.ceil(dt / .012); for (let i = 0; i < n; i++) step(dt / n); lookAhead(); } if (S.mode !== 'pause') traffic.update(S.mode === 'ride' ? dt : Math.min(dt, .02), { x: B.x, z: B.z, s: B.near ? B.s : traffic.lastS ?? 0, on: !!B.near && B.near.d < 12, v: B.v, dir: B.dir, off: B.near?.off ?? 99, horn: !!keys.KeyH && S.key, fallen: B.crash > 0 && off.on ? off.p : null, menu: S.mode === 'menu' }); traffic.lastS = B.s;
   world.update(B.x, B.z, viewR(dt), S.mode === 'ride' ? Math.abs(B.v) > 2 ? 3 : 8 : 14); if (S.mode !== 'pause') { things.gather(world, B.x, B.z, dt); things.update(dt); } place3D(dt); camera(dt, t); dust.update(S.mode === 'pause' ? 0 : dt); hud(dt, t); skyU.t.value = t;
-  let bell = 0; for (const p of world.temples) { const d = Math.hypot(p[0] - B.x, p[1] - B.z); if (d < 60) bell = Math.max(bell, 1 - d / 60); } sound.update(dt, { rpm: B.rpm, thr: B.cut > 0 ? 0 : B.shift > 0 || B.free ? B.thrE || 0 : B.thr, over: B.rpm / bike.spec.red, clu: B.clu || 0, v: B.v, kind: B.kind, city: clamp(world.urban(B.x, B.z) / 10, 0, 1), horn: keys.KeyH && S.mode === 'ride', bell, slip: B.crash > 0 ? Math.min(1, Math.abs(B.v) / 6) : Math.max(B.slip, Math.min(1, Math.abs(B.slide) * 2)), off: B.crash > 0 || B.dead });
+  let bell = 0; for (const p of world.temples) { const d = Math.hypot(p[0] - B.x, p[1] - B.z); if (d < 60) bell = Math.max(bell, 1 - d / 60); } sound.update(dt, { rpm: B.rpm, thr: B.cut > 0 ? 0 : B.shift > 0 || B.free ? B.thrE || 0 : B.thr, over: B.rpm / bike.spec.red, clu: B.clu || 0, v: B.v, kind: B.kind, city: clamp(world.urban(B.x, B.z) / 10, 0, 1), horn: keys.KeyH && S.key && S.mode === 'ride', bell, slip: B.crash > 0 ? Math.min(1, Math.abs(B.v) / 6) : Math.max(B.slip, Math.min(1, Math.abs(B.slide) * 2)), off: B.crash > 0 || B.dead });
 }
 const sx = new THREE.Vector3(), sy = new THREE.Vector3(), sc = new THREE.Vector3();
 function render(t) {
@@ -431,7 +445,9 @@ function render(t) {
   const d = skyU.sunD.value, q = 84 / 1536; sx.set(0, 1, 0).cross(d).normalize(); sy.copy(d).cross(sx); sc.set(B.x + Math.sin(B.yaw) * 14, B.y, B.z + Math.cos(B.yaw) * 14);
   const a = Math.round(sc.dot(sx) / q) * q, b = Math.round(sc.dot(sy) / q) * q, e = Math.round(sc.dot(d)); sun.target.position.set(0, 0, 0).addScaledVector(sx, a).addScaledVector(sy, b).addScaledVector(d, e); sun.position.copy(sun.target.position).addScaledVector(d, 210);
   farCam.position.set(0, 0, 0); farCam.quaternion.copy(cam.quaternion); farCam.projectionMatrix.copy(cam.projectionMatrix); { const e = farCam.projectionMatrix.elements, n = 300, f = 400000; e[10] = -(f + n) / (f - n); e[14] = -2 * f * n / (f - n); farCam.projectionMatrixInverse.copy(farCam.projectionMatrix).invert(); } himal.position.set(-cam.position.x, -cam.position.y, -cam.position.z);
+  cityLight.update(world, cam.position.x, cam.position.z, B.y, night);
   renderer.clear(); renderer.render(farScene, farCam); renderer.clearDepth(); renderer.render(scene, cam);
+  { const near = world.trail || B.x < -9000, k = near && !night ? ({ morning: .5, evening: .75 }[S.time] || 0) * [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].reduce((s, [a, b]) => s + (world.isForest(B.x + a, B.z + b) ? .2 : 0), 0) * (world.trail?.pal.arid ? 0 : 1) : 0, u = rays.u; u.amt.value += (k - u.amt.value) * .02; u.y0.value += (cam.position.y - 1.2 - u.y0.value) * (Math.abs(cam.position.y - u.y0.value) > 20 ? 1 : .05); rays.m.visible = u.amt.value > .01; }
   haze.u.px.value = renderer.domElement.height * cam.projectionMatrix.elements[5] / 2; haze.u.amt.value = world.trail ? 1 : .8;
   // Puddles: in town always, elsewhere only near wet tarmac or a stream
   if (t - wetT > 1 || t < wetT) { wetT = t; wetN = B.x > -9000 && !world.trail || !!world.trail && !world.trail.real || world.patches.some(p => p.type === 'wet' && Math.abs(p.s - B.s) < 70); }
@@ -445,7 +461,7 @@ async function boot(saved) {
   let quiet; sound.hold = new Promise(r => { quiet = r; }); // engine recordings wait until the menu is up
   setTimeout(sculpt, 0); setTimeout(picture, 0); const res = await window.early?.world || await fetch('world.json'); let shown = 0, turn = false; const photos = loadPhotos(k => { shown = k; if (turn) $('bar').style.width = 50 + k * 12 + '%'; }); photos.catch(() => {}); if (!res.ok) throw new Error('world.json ' + res.status); const rd = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('bar').style.width = Math.min(50, got / 1.49e6 * 50) + '%'; $('lt').textContent = `Loading the map: ${(got / 1e6).toFixed(1)} MB`; }
   const data = JSON.parse(await new Blob(parts).text()), town = new World(data, scene, true); /* the map is laid out while photographs are still on their way */ try { await Promise.race([Promise.all([document.fonts.load('700 38px "Baloo 2"', 'नेपाल Aa'), document.fonts.load('600 30px "Saira Condensed"')]), new Promise(r => setTimeout(r, 2500))]); } catch { /* system fonts are fine */ }
-  $('lt').textContent = 'Loading the photographs'; turn = true; $('bar').style.width = 50 + shown * 12 + '%'; await photos; skyU.pho.value = tex.sky; $('lt').textContent = 'Building Kathmandu'; await breath(20); world = maps.kathmandu = town; town.dress(); world.buildFar(); dust = makeDust(); haze = motes(scene, skyU); things = new Things(scene, world.mat.plain); buildHimal(data.far); rider = buildRider(); traffic = new Traffic(world, scene); traffic.landed = q => { sound.thud(.45); dust.burst(q.x, B.y + .15, q.z, 4, 0xb0a48f); }; setBike(S.bikeId, S.color); setTime(saved?.time || 'morning'); await teleport(PLACES.some(p => p[0] === saved?.place) ? saved.place : 'asan'); if (saved?.B && S.place === saved.place) { Object.assign(B, saved.B); settle(); }
+  $('lt').textContent = 'Loading the photographs'; turn = true; $('bar').style.width = 50 + shown * 12 + '%'; await photos; skyU.pho.value = tex.sky; $('lt').textContent = 'Building Kathmandu'; await breath(20); world = maps.kathmandu = town; town.dress(); world.buildFar(); dust = makeDust(); haze = motes(scene, skyU); rays = shafts(scene, skyU); things = new Things(scene, world.mat.plain); buildHimal(data.far); rider = buildRider(); traffic = new Traffic(world, scene); traffic.landed = q => { sound.thud(.45); dust.burst(q.x, B.y + .15, q.z, 4, 0xb0a48f); }; setBike(S.bikeId, S.color); setTime(saved?.time || 'morning'); await teleport(PLACES.some(p => p[0] === saved?.place) ? saved.place : 'asan'); if (saved?.B && S.place === saved.place) { Object.assign(B, saved.B); settle(); }
   // The streets around the bike first; blocks farther than 200 m are filled in behind the menu
   size(); let total = 0, built = 99; for (;;) { world.update(B.x, B.z, 420, 60); const near = world.queue.filter(c => c.d <= 200), left = near.length; if (left <= built - 5 || (!left && built)) { built = left; warm(); } total = Math.max(total, left); $('bar').style.width = 62 + 38 * (1 - left / (total || 1)) + '%'; if (!left) break; await breath(); }
   $('lt').textContent = 'Preparing the view'; await Promise.race([Promise.all([renderer.compileAsync(farScene, farCam), renderer.compileAsync(scene, cam)]), new Promise(r => setTimeout(r, 15000))]);

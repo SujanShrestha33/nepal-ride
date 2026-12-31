@@ -30,6 +30,6 @@ export const SPECS = {
   gt: {
     name: 'Continental GT 650', maker: 'Royal Enfield', cc: 648, power: '47 bhp', torqueText: '52 Nm', kg: 211, seat: .804, base: 1.398, fr: .318, rr: .32, fw: .1, rw: .13,
     gears: [17.4, 11.6, 8.8, 7.1, 6, 5.1], idle: 1200, red: 7250, torque: [[800, 32], [2500, 43], [4000, 49], [5150, 52], [6500, 50], [7250, 46], [7600, 12]], inertia: .05, cda: .5, lean: 46, dirt: .45, sus: { f: .11, r: .088, hz: 2.5, damp: .36, fast: .55, sag: .28 }, fuel: 12.5, kmpl: 25,
-    cyl: 2, tone: .86, colors: [['Rocker red', 0x8a0508, 0x121315, 0xe8d9a8, { engine: 'alu', pipe: 'chrome' }], ['Racing green', 0x0a2f1d, 0x121315, 0xd9c07a, { engine: 'alu', pipe: 'chrome' }], ['Slipstream blue', 0x1b3f63, 0x121315, 0xe9e6dc, { alloy: true }], ['Polished chrome', 0xdfe3e6, 0x121315, 0x8a0508, { engine: 'alu', pipe: 'chrome', mirror: true }]], blurb: 'Cafe racer twin. Low bars, big pull, best on open highway.',
+    cyl: 2, tone: .86, colors: [['Rocker red', 0x8a0508, 0x121315, 0xe8d9a8, { engine: 'alu', pipe: 'chrome' }], ['Racing green', 0x0a2f1d, 0x121315, 0xd9c07a, { engine: 'alu', pipe: 'chrome', band: 0xe8dcbf }], ['Slipstream blue', 0x1b3f63, 0x121315, 0xe9e6dc, { alloy: true }], ['Polished chrome', 0xdfe3e6, 0x121315, 0x8a0508, { engine: 'alu', pipe: 'chrome', mirror: true }]], blurb: 'Cafe racer twin. Low bars, big pull, best on open highway.',
   },
 };

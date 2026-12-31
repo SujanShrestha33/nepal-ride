@@ -11,7 +11,7 @@ const hex = c => '#' + c.toString(16).padStart(6, '0');
 
 export function trim({ add, both, mat, tank, topY, line, body }) {
   mat.word = film(1024, 256, (g, w, h) => { g.fillStyle = hex(line); g.font = 'italic 700 150px Georgia,"Times New Roman",serif'; const k = Math.min(1, w * .94 / g.measureText('Continental').width); g.save(); g.translate(w / 2, h * .4); g.scale(k, 1); g.fillText('Continental', 0, 0); g.restore(); g.font = '800 78px "Baloo 2",sans-serif'; g.fillText('G T   6 5 0', w / 2 + 40, h * .84); });
-  both(e => decal(add, [tank], e, 'word', .15, .853, .25, .0625, .06));
+  both(e => decal(add, [tank], e, 'word', .055, .853, .25, .0625, .06));
   const z = .15, y = topY(z), t = [-.1, 0, 0]; // racing filler: a flat flip-up lid with a lever
   add(lathe([[.047, -.003], [.0485, .003], [.0455, .008], [.042, .0095]], 'y', 44), 'chrome', body, [0, y, z], t); add(lathe([[.042, .007], [.0405, .016], [.037, .019], [.012, .02], [0, .02]], 'y', 44), 'alu', body, [0, y, z], t);
   add(rbox(.017, .006, .062, .0025), 'chrome', body, [0, y + .0235, z - .008], t); add(rbox(.03, .008, .012, .003), 'chrome', body, [0, y + .017, z + .045], t); add(rbox(.02, .006, .016, .0025), 'chrome', body, [0, y + .027, z - .043], [-.45, 0, 0]);

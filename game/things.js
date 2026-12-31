@@ -1,7 +1,7 @@
 // Things standing on footpaths and along gallis: crates, sacks, stools, pots, gas cylinders, drums, scooters, bollards.
 // Light ones are knocked over and fly; heavy ones hit back. Only those close to the rider are drawn.
 import * as THREE from 'three';
-import { parked } from './vehicles.js'; import { Geo, loft } from './geo.js'; import { flags } from './village.js'; import { spots } from './light.js';
+import { parked } from './vehicles.js'; import { Geo, loft } from './geo.js'; import { flags } from './village.js'; import { spots } from './light.js'; import { lampPool } from './city.js';
 
 // r: size for collisions, kg: weight (0 = fixed to the ground), h: height of the middle, name: for the crash message, snd: sound
 export const KIND = {
@@ -72,7 +72,7 @@ export class Things {
   }
 }
 // What stands where. Fixed for each chunk, so a place looks the same when you come back.
-export function* furnish(w, c, q, CH, id, { G, thin, wire, ob, lamps, around }) {
+export function* furnish(w, c, q, CH, id, { G, thin, wire, ob, lamps, bulbs, shine, around }) {
   // Nothing may stand in any lane, also not in the one that crosses here
   const lanes = []; for (const [r, a, b] of around) for (let i = a; i < b; i++) { const A = r.p[i], B = r.p[i + 1]; if (B) lanes.push([A[0], A[1], B[0] - A[0], B[1] - A[1], r.w / 2]); }
   const blocks = (x, z) => lanes.some(([X, Z, dx, dz, h]) => { const u = Math.max(0, Math.min(1, ((x - X) * dx + (z - Z) * dz) / (dx * dx + dz * dz || 1))); return (X + dx * u - x) ** 2 + (Z + dz * u - z) ** 2 < h * h; });
@@ -93,7 +93,7 @@ export function* furnish(w, c, q, CH, id, { G, thin, wire, ob, lamps, around }) 
   for (const [r, a, b] of w.pieces.get(id) || []) { yield; let P = null, run = 9; for (let i = a; i < b; i++) { const A = r.p[i], B = r.p[i + 1]; if (!B) continue; const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, dx = (B[0] - A[0]) / l, dz = (B[1] - A[1]) / l; if (w.urban(A[0], A[1]) < 3) { P = null; continue; }
     for (let n = l * .55 | 0; n--;) { const u = q() * l, s = q() < .5 ? 1 : -1, o = r.w / 2 * (1 - q() * q() * .8) * s, x = A[0] + dx * u + dz * o, z = A[1] + dz * u - dx * o, m = w.near(x, z); if (m && m.d < m.w / 2 + 2) continue; const y = w.paveY(x, z, m) + .02, t = q() * 6.28, h = .035 + q() * q() * .1, c2 = Math.cos(t) * h, s2 = Math.sin(t) * h, k = .4 + q() * .6, X = x - ox, Z = z - oz; lit.quad([X - c2 - s2 * k, y, Z - s2 + c2 * k], [X + c2 - s2 * k, y, Z + s2 + c2 * k], [X + c2 + s2 * k, y, Z + s2 - c2 * k], [X - c2 + s2 * k, y, Z - s2 - c2 * k], SCRAP[q() * 8 | 0]); }
     run += l; if (run < 21) continue; const o = r.w / 2 + .2; let S = null; for (const e of [1, -1]) { const x = A[0] + dz * o * e, z = A[1] - dx * o * e, m = w.near(x, z); if (!((m && m.d < m.w / 2 + 2.2) || w.mouthAt(x, z, .8) || w.walls(x, z, .15) || w.insideBuilding(x, z) || blocks(x, z) || c.things.some(t => Math.hypot(t.x - x, t.z - z) < KIND[t.k].r + .25))) { S = [x, z]; break; } } if (!S) continue;
-    run = 0; const y = w.paveY(S[0], S[1]), X = S[0] - ox, Z = S[1] - oz, H = 6.2 + q() * .8; ob(X, Z, .11, 'an electric pole'); G.cyl(X, y - .3, Z, .1, .075, H + .5, 0x97938a, 6); G.box(X, y + H - .25, Z, .06, .06, .9, 0x55524c); G.cyl(X, y + H - 1.75, Z + .1, .2, .2, .07, 0x1a1a1d, 9); G.box(X, y + 2.6 + q() * .5, Z + .12, .26, .36, .13, 0x8b8d88); lamps.push(X, y + H - .5, Z);
+    run = 0; const y = w.paveY(S[0], S[1]), X = S[0] - ox, Z = S[1] - oz, H = 6.2 + q() * .8; ob(X, Z, .11, 'an electric pole'); G.cyl(X, y - .3, Z, .1, .075, H + .5, 0x97938a, 6); G.box(X, y + H - .25, Z, .06, .06, .9, 0x55524c); G.cyl(X, y + H - 1.75, Z + .1, .2, .2, .07, 0x1a1a1d, 9); G.box(X, y + 2.6 + q() * .5, Z + .12, .26, .36, .13, 0x8b8d88); { const e = (x => x > 0 ? 1 : -1)((S[0] - A[0]) * dz - (S[1] - A[1]) * dx), bx = X - dz * e * .75, bz = Z + dx * e * .75, col = q() < .62 ? 0xffb765 : 0xe6eeff, yaw = Math.atan2(dz, -dx); G.m = new THREE.Matrix4().makeRotationY(yaw).setPosition((X + bx) / 2, y + 5.28, (Z + bz) / 2); G.box(0, 0, 0, .04, .04, .8, 0x55585a); G.m = new THREE.Matrix4().makeRotationY(yaw).setPosition(bx, y + 5.26, bz); G.box(0, 0, 0, .2, .09, .42, 0x8f9291); bulbs.m = G.m; bulbs.box(0, -.055, 0, .15, .03, .3, col); G.m = bulbs.m = null; lamps.push(bx, y + 5.14, bz, col); lampPool(w, shine, bx + ox, bz + oz, y, 17, col, 3.4); }
     const N = [X, y + H, Z]; if (P && Math.hypot(P[0] - X, P[2] - Z) < 48) { for (let n = 0; n < 7; n++) { const h = -.15 - (n % 5) * .28 - q() * .15, sag = .35 + q() * 1.1, e = (n % 3 - 1) * .3; let L = null; for (let k = 0; k <= 5; k++) { const t = k / 5, v = [P[0] + (X - P[0]) * t, P[1] + (N[1] - P[1]) * t + h - sag * 4 * t * (1 - t), P[2] + (Z - P[2]) * t + e]; if (L) wire.push(...L, ...v); L = v; } }
       for (const h of [-1.15, -1.3]) { const sag = .9 + q() * .5; let L = null; for (let k = 0; k <= 5; k++) { const t = k / 5, v = [P[0] + (X - P[0]) * t, P[1] + (N[1] - P[1]) * t + h - sag * 4 * t * (1 - t), P[2] + (Z - P[2]) * t]; if (L) thin.quad([L[0], L[1] - .03, L[2]], [v[0], v[1] - .03, v[2]], [v[0], v[1] + .03, v[2]], [L[0], L[1] + .03, L[2]], CB[n3(h)]); L = v; } }
       if (q() < .3) flags(thin, [P[0], P[1] - .5, P[2]], [X, N[1] - .5, Z], .9, q); }

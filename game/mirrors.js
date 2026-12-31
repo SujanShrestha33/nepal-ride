@@ -18,8 +18,8 @@ export class Mirrors {
   }
   // Sort what is in the scene into passes. Layer 0 stays what it was for the main view.
   mark(world, skip) {
-    if (this.w !== world) { this.w = world; const m = world.mat; this.kind = new Map([[m.farGround, 0], ...['ground', 'road', 'street', 'trail', 'verge', 'paving', 'tar', 'slab', 'plain', 'paint', 'water', 'field', 'gravel', 'broken'].map(k => [m[k], 2]), ...['brick', 'plaster', 'shop', 'house', 'slate'].map(k => [m[k], 4])]); }
-    for (const o of this.scene.children) { if (!o.visible || o === skip) continue; const c = o.userData.chunk; o.traverse(m => { if (m.isLight) { m.layers.mask |= 14; return; } if (!(m.isMesh || m.isLine || m.isPoints)) return; const k = this.kind.get(m.material); m.layers.mask |= k ?? (c && !m.isInstancedMesh ? 0 : 8); }); }
+    if (this.w !== world) { this.w = world; const m = world.mat; this.kind = new Map([[m.farGround, 0], ...['ground', 'road', 'street', 'trail', 'verge', 'paving', 'tar', 'slab', 'plain', 'paint', 'water', 'field', 'gravel', 'broken'].map(k => [m[k], 2]), ...['stone', 'brick', 'plaster', 'shop', 'house', 'slate', 'bulb', 'lamp'].map(k => [m[k], 4])]); }
+    for (const o of this.scene.children) { if (!o.visible || o === skip) continue; const c = o.userData.chunk; o.traverse(m => { if (m.isLight) { m.layers.mask |= 14; return; } if (!(m.isMesh || m.isLine || m.isPoints)) return; const k = this.kind.get(m.material); m.layers.mask |= k ?? (c && !m.isInstancedMesh || m.userData.low ? 0 : 8); }); }
     skip.traverse(m => { if (m.isLight) m.layers.mask |= 14; });
   }
   // x, y, z: the rider's place; yaw: where the bike points

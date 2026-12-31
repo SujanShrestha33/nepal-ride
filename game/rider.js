@@ -8,7 +8,7 @@ import { buildHand } from './hand.js'; import { tex } from './photo.js';
 const M = (color, roughness = .8, metalness = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
 export function buildRider() {
   const cloth = tex.cloth_n ? { normalMap: tex.cloth_n, normalScale: new THREE.Vector2(1.1, 1.1) } : {};
-  const m = { jacket: M(0x272b30, .82, 0, cloth), panel: M(0xa8161d, .75, 0, cloth), pants: M(0x2b3340, .9, 0, cloth), pad: M(0x15171a, .6), glove: M(0x1a1b1e, .75, 0, cloth), knuckle: M(0x2c2e33, .35, .2), boot: M(0x2a1e16, .62), sole: M(0x101010, .95), trim: M(0x121315, .5), strap: M(0x111214, .9) };
+  const m = { jacket: M(0x272b30, .82, 0, cloth), panel: M(0xa8161d, .75, 0, cloth), pants: M(0x2b3340, .9, 0, cloth), pad: M(0x15171a, .6), glove: M(0x4a2e1c, .58, 0, cloth), knuckle: M(0x3a2416, .5), boot: M(0x2a1e16, .62), sole: M(0x101010, .95), trim: M(0x121315, .5), strap: M(0x111214, .9) };
   const root = new THREE.Group(), grp = () => { const g = new THREE.Group(); root.add(g); return g; }, add = (g, k, p, pos, rot, sc) => { const o = new THREE.Mesh(g, m[k]); if (pos) o.position.set(...pos); if (rot) o.rotation.set(...rot); if (sc) o.scale.set(...sc); o.castShadow = true; p.add(o); return o; };
 
   // Torso, built standing: y up the spine, z to the chest

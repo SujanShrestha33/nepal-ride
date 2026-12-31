@@ -1,10 +1,11 @@
 // Terrain, roads, buildings, trees and roadside objects, streamed in 256 m chunks around the rider.
 import * as THREE from 'three';
 import { Geo, rng } from './geo.js';
-import { makeTextures, boardTex, HOLES } from './textures.js';
+import { makeTextures, boardTex, HOLES } from './textures.js'; import { SHOPS } from './shops.js';
 import { furnish } from './things.js';
 import { house, chorten, flags } from './village.js';
-import { wetted, flat, soil, river, distant, wall, solid, leafAtlas, leafMat, paddy, wind, ATLAS } from './photo.js'; import { cloth, seamMat } from './light.js';
+import { trunk, tallPine, tuft, boulder, stoneCol, crags, post } from './wild.js';
+import { wetted, flat, soil, stone, stream, distant, wall, solid, leafAtlas, leafMat, paddy, wind, ATLAS } from './photo.js'; import { cloth, seamMat } from './light.js'; import { lampPool, shopSpill, Shine } from './city.js';
 import { terraces, tier, riser, STEP } from './terrace.js';
 
 const CH = 256, CELLS = 32, TILE = CH / CELLS, key = (i, j) => (i + 512) * 2048 + j + 512;
@@ -13,8 +14,6 @@ const sstep = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * 
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const undelta = (a, from = 0) => { const o = []; let x = 0, z = 0; for (let i = from; i < a.length; i += 2) o.push([(x += a[i]) / 10, (z += a[i + 1]) / 10]); return o; };
 const push = (m, k, v) => { const a = m.get(k); a ? a.push(v) : m.set(k, [v]); };
-const ico = new THREE.IcosahedronGeometry(1, 1); // boulder: a ball pushed in and out, with sharp faces
-const rock = (g, x, y, z, a, b, c, seed, col) => { const o = ico.clone(), p = o.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = .84 + .2 * Math.sin(X * 3.1 + seed) * Math.sin(Y * 2.7 + seed * 2.3) + .14 * Math.sin(Z * 4.3 + seed * 1.7); p.setXYZ(i, X * k, Y * k, Z * k); } o.computeVertexNormals(); g.add(o, col, new THREE.Matrix4().makeRotationY(seed * 1.9).scale(new THREE.Vector3(a, b, c)).setPosition(x, y, z)); };
 const lift = .1; // roads sit this far above the terrain mesh
 
 const KERB = .15; // height of the footpath above the road
@@ -51,9 +50,9 @@ export class World {
       if (b.t) this.temples.push(b.p[0]);
     });
     this.rivers = new Map();
-    data.rivers.forEach((r, k) => { const p = undelta(r), l = data.levels?.[k]; for (let i = 1; i < p.length; i++) push(this.rivers, this.ck(...p[i]), [p[i - 1], p[i], p[Math.min(p.length - 1, i + 1)], l && [l[i - 1] / 10, l[i] / 10]]); });
+    data.rivers.forEach((r, k) => { const p = undelta(r), l = data.levels?.[k]; let s = 0; for (let i = 1; i < p.length; i++) { const v = s; s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); push(this.rivers, this.ck(...p[i]), [p[i - 1], p[i], p[Math.min(p.length - 1, i + 1)], l && [l[i - 1] / 10, l[i] / 10], v, s]); } });
     if (data.levels) { // a real river cuts its bed into the land and is crossed on bridges
-      this.bed = new Map(); data.levels.forEach((l, k) => { const p = undelta(data.rivers[k]); for (let i = 1; i < p.length; i++) { const e = [p[i - 1], p[i], l[i - 1] / 10, l[i] / 10]; this.cells(p[i - 1][0] - 44, p[i - 1][1] - 44, p[i - 1][0] + 44, p[i - 1][1] + 44, 32, q => push(this.bed, q, e)); } });
+      this.bed = new Map(); data.levels.forEach((l, k) => { if (!l) return; const p = undelta(data.rivers[k]); for (let i = 1; i < p.length; i++) { const e = [p[i - 1], p[i], l[i - 1] / 10, l[i] / 10]; this.cells(p[i - 1][0] - 44, p[i - 1][1] - 44, p[i - 1][0] + 44, p[i - 1][1] + 44, 32, q => push(this.bed, q, e)); } });
       for (const b of this.trail.bridges) for (const s of [-1, 1]) { const o = s * (this.trail.width / 2 + .3), P = (u, w) => [b.x + b.dx * u + b.dz * w, b.z + b.dz * u - b.dx * w], a = P(-b.r - 2, o), c = P(b.r + 2, o); this.cells(...a, ...c, 8, q => { push(this.wg, q, [a, c, b]); push(this.wg, q, [c, a, b]); }); }
     }
     this.rc = new Map();
@@ -241,7 +240,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
   }
   // Bad spots on the road: loose gravel, potholes, damp, mud, sand. The same list is drawn and felt by the wheels.
   addPatches() {
-    const R = this.route, q = rng(this.trail ? this.trail.seed + 40 : 77), kinds = this.trail ? (this.trail.pal.arid ? ['sand', 'gravel', 'rocky', 'sand', 'pothole'] : ['mud', 'rocky', 'mud', 'gravel', 'pothole']) : ['pothole', 'gravel', 'pothole', 'broken', 'wet', 'pothole', 'broken', 'gravel']; this.patches = []; this.pg = new Map();
+    const R = this.route, q = rng(this.trail ? this.trail.seed + 40 : 77), kinds = this.trail?.paved ? ['broken', 'pothole', 'gravel', 'broken'] : this.trail ? (this.trail.pal.arid ? ['sand', 'gravel', 'rocky', 'sand', 'pothole'] : ['mud', 'rocky', 'mud', 'gravel', 'pothole']) : ['pothole', 'gravel', 'pothole', 'broken', 'wet', 'pothole', 'broken', 'gravel']; this.patches = []; this.pg = new Map();
     // A speed bump in front of a zebra crossing, well apart, taking turns between the two directions
     this.humps = []; { let last = -400; this.zebras.forEach(z => { if (z.s - last < 750) return; last = z.s; this.humps.push(z.s + (this.humps.length % 2 ? 11 : -11)); }); }
     for (let s = 90; s < this.length - 60; s += (this.trail ? 105 : 190) + q() * (this.trail ? 130 : 210)) {
@@ -324,7 +323,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
   surface(x, z) {
     const n = this.near(x, z);
     const W = n && n.d < n.w / 2 + 1.7 && n.d > n.w / 2 && this.onWalk(x, z, n); if (W) return { h: n.h + lift + KERB * Math.min(1, (n.d - n.w / 2) / .12), kind: 1, near: n, walk: true };
-    if (n && n.d < n.w / 2 + .4) return { h: n.h + lift, kind: this.trail ? 4 : 0, near: n };
+    if (n && n.d < n.w / 2 + .4) return { h: n.h + lift, kind: this.trail && !this.trail.paved ? 4 : 0, near: n };
     if (this.trail && n) { const o = 2.6 + (this.route[n.i].b || 0) * 1.2, k = (n.d - n.w / 2) / o; if (k < 1) { const g = this.meshAt(x, z); return { h: Math.max(g, n.h + lift + (g - n.h - lift) * k), kind: 3, near: n }; } } // the shoulder slopes from the track to the land
     const h = this.meshAt(x, z), L = this.sg.get(this.gk(Math.floor(x / 32), Math.floor(z / 32)));
     if (L) for (const [r, i] of L) {
@@ -333,6 +332,11 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
     }
     const J = this.mouthAt(x, z); if (J) return { h: this.paveY(x, z, n), kind: J.stone ? 2 : 1, near: n };
     return { h: (this.fields && tier(this, x, z)) ?? h, kind: this.urban(x, z) > 5 ? 2 : 3, near: n };
+  }
+  // Is this spot taken by a rock wall beside the road? pad: how much of the strip in front of it counts too
+  inCrag(x, z, n, pad = 1) {
+    if (!n || !this.trail?.crags) return false; const r = this.route[n.i], off = (x - r.x) * r.dz - (z - r.z) * r.dx, f = n.s / this.length, o = n.d - n.w / 2;
+    return this.trail.crags.some(([a, b, side, , gap]) => f > a && f < b && off * side > 0 && o > gap - pad && o < gap + 24);
   }
   urban(x, z) { return this.dens.get(key(Math.floor(x / 64), Math.floor(z / 64))) || 0; }
   isForest(x, z) { return this.bit(this.forest, x, z); }
@@ -365,7 +369,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       house: L({ map: T.house, emissiveMap: T.houseLit, emissive: 0 }), slate: L({ map: T.slate, emissiveMap: T.dull, emissive: 0 }), // drawn with the plaster walls' program
       shop: L({ map: T.shop, emissiveMap: T.shopLit, emissive: 0 }), sign: L({ map: T.signs, emissiveMap: T.signs, emissive: 0 }),
       plain: L({}), thin: cloth(L({ side: THREE.DoubleSide })), seam: seamMat(), water: new THREE.MeshLambertMaterial({ color: 0x7f9a8c, transparent: true, opacity: .85, ...off(this.trail ? 5 : 1) }),
-      wire: new THREE.LineBasicMaterial({ color: 0x16161a }), lamp: new THREE.PointsMaterial({ map: T.glow, color: 0xffc67a, size: 9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
+      wire: new THREE.LineBasicMaterial({ color: 0x16161a }), bulb: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x8a8a86 }), lamp: new THREE.PointsMaterial({ map: T.glow, vertexColors: true, size: 7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
     };
     // Terraced fields: horizontal bands that follow the contour lines on farmed slopes
     const terrace = m => {
@@ -376,42 +380,41 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.6,.56,.5),mix(vec3(.95,1.,.88),vec3(1.12,1.04,.84),id),smoothstep(.12,.12+fw+.08,b)),vFarm*k*tk);`);
       };
     };
-    terrace(M.ground); soil(M.ground, !!this.bed); if (this.bed) { M.water.color.set(0x6f8f8b); M.water.opacity = .95; river(M.water); } else if (this.trail) wetted(M.water, 'stream', .9, 1); wetted(M.wet, 'patch', .85, 0);
+    terrace(M.ground); soil(M.ground, !!this.bed); stream(M.water); stone(M.stone = L({})); wetted(M.wet, 'patch', .85, 0);
     M.farGround = L({}); M.farGround.userData.sink = true; terrace(M.farGround); distant(M.farGround);
-    flat(M.road, 'asphalt', { edge: 1 }); flat(M.street, 'asphalt', { edge: 1 }); flat(M.tar, 'asphalt'); flat(M.trail, 'dirt', { size: 3.2, soft: .5 }); M.verge = flat(L({}), 'dirt', { size: 3.2, soft: .55, amt: .9 }); flat(M.paving, 'paving', { amt: 0 }); flat(M.slab, 'paving', { amt: 0 });
-    wall(M.brick, 'brick', 7.6, 8, 1, [.8, 0, 0]); wall(M.plaster, 'plaster', 5, 5.5, 1, [1, 0, 1]); wall(M.house, 'plaster', 5, 5.5); wall(M.slate, 'plaster', 5, 5.5); M.shop.userData.goods = true; wall(M.shop, 'plaster', 9, 1.5, 1, [.75, 1, .6]); solid(M.plain);
+    flat(M.road, 'asphalt', { size: 2.6, bump: 1.2, edge: 1 }); flat(M.street, 'asphalt', { edge: 1 }); flat(M.tar, 'asphalt'); flat(M.trail, 'dirt', { size: 3.2, soft: .5 }); M.verge = flat(L({}), 'dirt', { size: 3.2, soft: .55, amt: .9 }); flat(M.paving, 'paving', { amt: 0 }); flat(M.slab, 'paving', { amt: 0 });
+    wall(M.brick, 'brick', 7.6, 8, 1, [.8, 0, 0]); wall(M.plaster, 'plaster', 5, 5.5, 1, [1, 0, 1]); wall(M.house, 'plaster', 5, 5.5); wall(M.slate, 'plaster', 5, 5.5); M.shop.userData.goods = true; wall(M.shop, 'plaster', 12, 1.5, 1, [.75, 1, .6], T.room); solid(M.plain);
     M.field = paddy(L({}), STEP, !!this.farm); this.fields = true;
     M.leaf = leafMat(T.leaves ||= leafAtlas(rng));
   }
   setNight(n) {
     this.night = n;
-    const M = this.mat; M.brick.emissive.setScalar(n * .85); M.plaster.emissive.setScalar(n * .8); M.shop.emissive.setScalar(n * 1.1); M.house.emissive.setScalar(n * .8); M.sign.emissive.setScalar(n * .55); M.lamp.opacity = n * .9;
+    const M = this.mat; M.brick.emissive.setScalar(n * .85); M.plaster.emissive.setScalar(n * .8); M.shop.emissive.setScalar(n * 1.1); M.house.emissive.setScalar(n * .8); M.sign.emissive.setScalar(n * .75); M.lamp.opacity = n * .95; M.bulb.color.setScalar(.5 + n * 3.4);
   }
 
   // ---- reusable meshes ----
   protos() {
     // Trees are leafy boughs cut out of photographs, set around a trunk. Light falls on them as on one round crown.
-    const bark = (g, f) => { const n = g.u.length; f(); const [a, b, c, d] = ATLAS.bark; for (let i = n; i < g.u.length; i += 2) { g.u[i] = a + g.u[i] * (c - a); g.u[i + 1] = b + g.u[i + 1] * (d - b); } };
+    const bark = (g, f) => { const n = g.u.length; f(); const [a, b, c, d] = ATLAS.trunk; for (let i = n; i < g.u.length; i += 2) { const u = g.u[i], v = g.u[i + 1]; g.u[i] = a + v * (c - a); g.u[i + 1] = b + (u * .3 + (i % 5) * .12) * (d - b); } };
     const E = new THREE.Euler(), card = (g, [a, b, c, d], x, y, z, w, h, rx, ry, rz, col, cx, cy, cz, up = .35) => { const M = new THREE.Matrix4().makeRotationFromEuler(E.set(rx, ry, rz, 'YXZ')).setPosition(x, y, z), C = new THREE.Color(col), v = new THREE.Vector3(), k = [[-1, -1, a, b], [1, -1, c, b], [1, 1, c, d], [-1, 1, a, d]].map(([i, j, u, q]) => { v.set(i * w / 2, j * h / 2, 0).applyMatrix4(M); const n = new THREE.Vector3(v.x - cx, v.y - cy, v.z - cz).normalize(); n.y += up; n.normalize(); return g.vert(v.x, v.y, v.z, n.x, n.y, n.z, C.r, C.g, C.b, u, q); }); g.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); };
     const R = rng(41), pine = new Geo(), cedar = new Geo(), rhodo = new Geo();
     // A bough: one card lying along the branch, and for some a second one standing on it, so it is never seen edge-on
-    const bough = (g, uv, y, r, a, dip, w, col, both) => { const x = Math.sin(a) * r * .5, z = Math.cos(a) * r * .5; card(g, uv, x, y - dip * r * .5, z, w, r, -1.571 + dip, a, 0, col, 0, y - 1.4, 0); if (both) card(g, uv, x, y - dip * r * .5 - r * .06, z, w * .62, r, 0, a - 1.571, 1.571 - dip, col, 0, y - 1.4, 0); };
-    bark(pine, () => pine.cyl(0, 0, 0, .23, .05, 12, 0xe8ddd2, 7)); // blue pine: tall and open, lower boughs hanging, upper ones reaching up
-    for (let i = 0; i < 9; i++) { const t = i / 8, y = 2.9 + t * 8.9, r = (2.9 * (1 - t) ** .75 + .75) * (.88 + R() * .24), n = i > 6 ? 3 : 4; for (let k = 0; k < n; k++) bough(pine, ATLAS.pine, y + R() * .4, r * (.85 + R() * .3), k / n * 6.283 + i * 1.15 + R() * .4, .5 - t * .75, r * .95, [0xd2dcd2, 0xffffff, 0xe6ece2][(k + i) % 3], (k + i) % 2 === 0); }
-    for (const a of [0, 1.571]) card(pine, ATLAS.pine, 0, 12.1, 0, 1, 1.7, 0, a, 3.1416, 0xffffff, 0, 10.8, 0);
-    bark(cedar, () => cedar.cyl(0, 0, 0, .34, .05, 13.6, 0xcfc8c0, 7)); // deodar: broad level tiers down to the ground, tips drooping
+    const bough = (g, uv, y, r, a, dip, w, col, both, x0 = 0, z0 = 0) => { const x = x0 + Math.sin(a) * r * .5, z = z0 + Math.cos(a) * r * .5; card(g, uv, x, y - dip * r * .5, z, w, r, -1.571 + dip, a, 0, col, x0, y - 1.4, z0); if (both) card(g, uv, x, y - dip * r * .5 - r * .06, z, w * .62, r, 0, a - 1.571, 1.571 - dip, col, x0, y - 1.4, z0); };
+    tallPine(pine, R, 20, 8.6, 3, .27); const young = new Geo(); tallPine(young, R, 11.5, 2.4, 2.3, .15);
+    for (const [g, h, s] of [[pine, 19.9, 1.5], [young, 11.5, 1.2]]) for (const a of [0, 1.571]) card(g, ATLAS.pine, .32 * Math.sin(h / 8.3), h, .22 * (Math.cos(h / 6.1) - 1), s * .8, s * 1.4, 0, a, 3.1416, 0xffffff, 0, h - 1.4, 0);
+    trunk(cedar, 13.6, .33, .08, 0xb9b0a6); // deodar: broad level tiers down to the ground, tips drooping
     for (let i = 0; i < 11; i++) { const t = i / 10, y = 1.7 + t * 11.2, r = (3.5 * (1 - t) + .55) * (.85 + R() * .25), n = i > 7 ? 3 : 4; for (let k = 0; k < n; k++) bough(cedar, ATLAS.cedar, y + R() * .3, r * (.85 + R() * .3), k / n * 6.283 + i * .95 + R() * .3, .38 + R() * .14, r * 1.5, [0xffffff, 0xd9e0dc, 0xe9ece6][(k + i) % 3], (k + i) % 2 === 0); }
     for (const a of [0, 1.571]) card(cedar, ATLAS.cedar, .1, 13.4, 0, .8, 1.5, 0, a, 3.3, 0xffffff, 0, 12, 0);
     // Broad-leaved crowns grow in uneven lobes on their own limbs
     const crown = (g, trunk, r0, lobes, cards, size, uv, tints) => { bark(g, () => { const m = new THREE.Matrix4(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(); g.cyl(0, 0, 0, r0, r0 * .7, trunk, 0xffffff, 7); for (const [x, y, z] of lobes) { v.set(x, y - trunk * .92, z); const l = v.length(); g.m = m.compose(new THREE.Vector3(0, trunk * .92, 0), Q.setFromUnitVectors(Y, v.normalize()), new THREE.Vector3(1, 1, 1)); g.cyl(0, 0, 0, r0 * .55, r0 * .2, l, 0xffffff, 5); } g.m = null; });
       for (const [x, y, z, s] of lobes) for (let i = 0; i < cards; i++) { const u = 1 - (i + .5) / cards * 1.7, r = Math.sqrt(Math.max(0, 1 - u * u)), a = i * 2.4 + x * 3, w = size * s * (.8 + R() * .4); card(g, uv, x + Math.sin(a) * r * s * .8, y + u * s * .7, z + Math.cos(a) * r * s * .8, w, w, -u * .9 + (R() - .5) * .5, a, R() * 6.28, u < -.2 ? 0x8d9a78 : tints[i % 3], x * .5, y - .6, z * .5); } };
     const leaf = new Geo(); crown(leaf, 2.7, .25, [[.2, 6.3, -.2, 1.25], [-1.5, 4.9, .4, 1.2], [1.4, 4.6, .8, 1.15], [.3, 4.3, -1.6, 1.05]], 7, 1.85, ATLAS.leaf, [0xe4ead0, 0xffffff, 0xcdd8b4]);
-    crown(rhodo, 1.5, .2, [[.1, 4.6, .2, 1.1], [-1.35, 3.5, -.3, 1.05], [1.2, 3.4, -.6, 1.05], [.2, 3.1, 1.4, 1]], 6, 1.8, ATLAS.rhodo, [0xffffff, 0xf2e6e2, 0xe2dcd2]);
-    const bush = new Geo(); for (let i = 0; i < 6; i++) { const a = i * 1.05; card(bush, i % 2 ? ATLAS.bush : ATLAS.leaf, Math.sin(a) * .3, .42 + (i % 3) * .1, Math.cos(a) * .3, 1.25, 1.05, -.35, a, 0, [0xffffff, 0xdfe6c6, 0xc2cda6][i % 3], 0, -.1, 0, .6); }
+    crown(rhodo, 1.5, .2, [[.1, 4.6, .2, 1.1], [-1.35, 3.5, -.3, 1.05], [1.2, 3.4, -.6, 1.05], [.2, 3.1, 1.4, 1]], 6, 1.8, ATLAS.rhodo, [0xd8d0cc, 0xc4b8b4, 0xb4aca4]);
+    const bush = new Geo(), fern = new Geo(), grass = new Geo(), straw = new Geo(); tuft(bush, card, ATLAS.shrub, 5, 1.5, 1.35, -.24, [0xffffff, 0xdfe6c6, 0xc6d0aa], .22); tuft(fern, card, ATLAS.fern, 4, 1.35, 1.05, -.3, [0xffffff, 0xdce4c4], .16); tuft(grass, card, ATLAS.grass, 4, .95, .62, -.2, [0xffffff, 0xdfe2c0], .16); tuft(straw, card, ATLAS.straw, 4, .95, .6, -.24, [0xffffff, 0xe6dcc4], .16);
     const cross = (k, w, h, cy) => { const g = new Geo(); for (const a of [0, 1.571]) card(g, ATLAS[k], 0, h / 2, 0, w, h, 0, a, 0, 0xf2f4e6, 0, cy, 0); return g; };
     const tank = new Geo(); tank.cyl(0, 0, 0, .3, .3, .7, 0x8a8a86, 4); tank.cyl(0, .7, 0, .62, .62, 1.3, 0x17181a, 8); tank.cyl(0, 2, 0, .62, .02, .25, 0x222326, 8);
-    this.proto = { pine: pine.build(), cedar: cedar.build(), rhodo: rhodo.build(), leaf: leaf.build(), bush: bush.build(), tank: tank.build() };
-    this.cheap = { pine: cross('treeP', 6.4, 13, 4).build(), cedar: cross('treeD', 7.4, 14.6, 4).build(), rhodo: cross('treeR', 5.4, 6.4, 2.5).build(), leaf: cross('treeL', 5.8, 8.2, 3.5).build() };
+    this.proto = { pine: pine.build(), young: young.build(), fern: fern.build(), grass: grass.build(), straw: straw.build(), cedar: cedar.build(), rhodo: rhodo.build(), leaf: leaf.build(), bush: bush.build(), tank: tank.build() };
+    this.cheap = { pine: cross('treeP', 9.4, 20.8, 11).build(), young: cross('treeD', 5, 12.6, 4).build(), cedar: cross('treeD', 7.4, 14.6, 4).build(), rhodo: cross('treeR', 5.4, 6.4, 2.5).build(), leaf: cross('treeL', 5.8, 8.2, 3.5).build() };
   }
 
   // ---- distant ground, one mesh for the whole region ----
@@ -446,7 +449,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
 
   // ---- streaming ----
   update(x, z, radius, budget) {
-    wind.value = performance.now() / 1000;
+    wind.value = performance.now() / 1000; if (!(Math.hypot(x - this.px, z - this.pz) < 7)) { this.px = x; this.pz = z; for (const c of this.chunks.values()) if (c.groves && c.stage === 3) this.thin(c); }
     const ci = Math.floor(x / CH), cj = Math.floor(z / CH), r = Math.ceil(radius / CH);
     if (this.lc !== key(ci, cj) || this.lr !== radius) {
       this.lc = key(ci, cj); this.lr = radius; this.queue.length = 0;
@@ -468,7 +471,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
     return this.queue.reduce((s, c) => s + 3 - c.stage, 0);
   }
   mesh(c, geo, mat, cast, receive = true) {
-    if (geo.empty) return; const m = new THREE.Mesh(geo.build ? geo.build() : geo, mat); m.userData.own = true; m.userData.close = mat === this.mat.seam; m.userData.fine = mat === this.mat.thin || mat === this.mat.sign; m.castShadow = cast; m.receiveShadow = receive; c.g.add(m); return m;
+    if (geo.empty) return; const m = new THREE.Mesh(geo.build ? geo.build() : geo, mat); m.userData.own = true; m.userData.close = mat === this.mat.seam; m.userData.fine = mat === this.mat.thin || mat === this.mat.sign || mat === this.mat.bulb; m.castShadow = cast; m.receiveShadow = receive; c.g.add(m); return m;
   }
   *stageGround(c) {
     const N = CELLS + 1, st = CH / CELLS, ox = c.i * CH, oz = c.j * CH, H = new Float32Array((N + 2) * (N + 2)), at = (i, j) => H[(j + 1) * (N + 2) + i + 1];
@@ -492,8 +495,8 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       const T = this.trail, main = R[s].w >= 8 ? new Geo() : null, geo = main || new Geo(), dirt = new Geo(), side = new Geo(), paint = new Geo(), path = new Geo(), ec = T ? T.pal.edge : 0xa8977c, eo = T ? 2.6 : 1.5;
       const e = (p, o, y) => [p.x + p.dz * o - ox, p.h + y, p.z - p.dx * o - oz], land = (p, o) => { const x = p.x + p.dz * o, z = p.z - p.dx * o; return [x - ox, this.meshAt(x, z) - .05, z - oz]; }; // positive offset = left of travel
       yield; for (let i = s; i < Math.min(s + 16, R.length - 1); i++) {
-        const a = R[i], b = R[i + 1], v = main ? 16 : T ? 12 : 8, ea = -.25, eb = -.25, oa = T ? eo + (a.b || 0) * 1.2 : eo, ob = T ? eo + (b.b || 0) * 1.2 : eo, out = (p, o, y) => T ? land(p, o) : e(p, o, y), A = a.w / 2, B = b.w / 2, va = a.s / v, vb = b.s / v;
-        geo.quad(e(a, -A, lift), e(b, -B, lift), e(b, B, lift), e(a, A, lift), T ? T.pal.road : 0xffffff, [1, va, 1, vb, 0, vb, 0, va]);
+        const a = R[i], b = R[i + 1], v = main || T?.paved ? 16 : T ? 12 : 8, ea = -.25, eb = -.25, oa = T ? eo + (a.b || 0) * 1.2 : eo, ob = T ? eo + (b.b || 0) * 1.2 : eo, out = (p, o, y) => T ? land(p, o) : e(p, o, y), A = a.w / 2, B = b.w / 2, va = a.s / v, vb = b.s / v;
+        geo.quad(e(a, -A, lift), e(b, -B, lift), e(b, B, lift), e(a, A, lift), T && !T.paved ? T.pal.road : 0xffffff, [1, va, 1, vb, 0, vb, 0, va]);
         if (T?.bridges && this.onBridge((a.x + b.x) / 2, (a.z + b.z) / 2)) continue; // no shoulders in the air
         this.lay(side, ox, oz, 1e9, out(a, -A - oa, ea), out(b, -B - ob, eb), e(b, -B, lift), e(a, -A, lift), ec, undefined, 2); this.lay(side, ox, oz, 1e9, e(a, A, lift), e(b, B, lift), out(b, B + ob, eb), out(a, A + oa, ea), ec, undefined, 2);
         if (a.zebra) { let y = .012; const N = Math.floor((a.w - 1) / 1), g = (b.h - R[i - 1].h) / (b.s - R[i - 1].s), q = (o, f) => [a.x + a.dz * o + a.dx * f - ox, a.h + g * f + lift + (y += .0002), a.z - a.dx * o + a.dz * f - oz]; paint.quad(q(-a.w / 2 + .5, -1.9), q(-a.w / 2 + .5, 1.9), q(a.w / 2 - .5, 1.9), q(a.w / 2 - .5, -1.9), 0x55555a); for (let k = 0; k < N; k++) { const o = (k - (N - 1) / 2) - .27; for (const f of [-1.6, 0]) paint.quad(q(o, f), q(o, f + 1.6), q(o + .54, f + 1.6), q(o + .54, f), 0xf1eee4); } }
@@ -519,7 +522,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
           const ta = e(a, oa, -.25), tb = e(b, ob, -.25), da = e(a, oa, Math.min(-.3, la)), db = e(b, ob, Math.min(-.3, lb)); if (q > 0) dirt.quad(ta, tb, db, da, 0x8f877b); else dirt.quad(da, db, tb, ta, 0x8f877b);
         }
       }
-      this.mesh(c, geo, T ? this.mat.trail : main ? this.mat.road : this.mat.street, false); this.mesh(c, paint, this.mat.paint, false); this.mesh(c, dirt, this.mat.plain, false); this.mesh(c, side, this.mat.verge, false); this.mesh(c, path, this.mat.paving, false);
+      this.mesh(c, geo, T && !T.paved ? this.mat.trail : main || T ? this.mat.road : this.mat.street, false); this.mesh(c, paint, this.mat.paint, false); this.mesh(c, dirt, this.mat.plain, false); this.mesh(c, side, this.mat.verge, false); this.mesh(c, path, this.mat.paving, false);
     }
     yield; const decal = {}; for (const s0 of this.rc.get(k) || []) { const a = R[s0].s, b = R[Math.min(s0 + 16, R.length - 1)].s; for (const q of this.patches) if (q.s >= a && q.s < b) {
       const geo = decal[q.type] ||= new Geo(), n = Math.ceil(q.len), V = j => q.long ? (j / n * q.len) / 7 : j / n, row = j => { const p = this.along(q.s + (j / n - .5) * q.len), k = q.long ? Math.min(1, .35 + Math.min(j, n - j) / 4) : 1; return [1, -1].map(e => { const o = q.o + e * q.wid / 2 * k; return [p.x + p.dz * o - ox, p.h + lift + .01, p.z - p.dx * o - oz]; }); }; let L = row(0);
@@ -552,10 +555,10 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
     this.mesh(c, tar, this.mat.tar, false); this.mesh(c, slab, this.mat.slab, false); this.mesh(c, give, this.mat.paint, false);
     this.mesh(c, street, this.mat.street, false); this.mesh(c, stone, this.mat.paving, false);
     yield; const water = new Geo();
-    for (const [a, b, d, lv] of this.rivers.get(k) || []) {
+    for (const [a, b, d, lv, s0, s1] of this.rivers.get(k) || []) {
       const W = lv ? 13.5 : this.trail?.real ? 2.6 : 6;
       const e = (p, q, s) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0] + (q[1] - p[1]) / l * W * s - ox, lv ? lv[p === a ? 0 : 1] : this.height(p[0], p[1]) + (this.trail ? .33 : .25), p[1] - (q[0] - p[0]) / l * W * s - oz]; };
-      const n = d === b ? [b[0] * 2 - a[0], b[1] * 2 - a[1]] : d; water.quad(e(a, b, -1), e(b, n, -1), e(b, n, 1), e(a, b, 1));
+      const n = d === b ? [b[0] * 2 - a[0], b[1] * 2 - a[1]] : d; const v0 = water.c.length, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; water.quad(e(a, b, -1), e(b, n, -1), e(b, n, 1), e(a, b, 1), 0xffffff, [-1, s0, -1, s1, 1, s1, 1, s0]); for (let i = v0; i < water.c.length; i += 3) { const D = i > v0 && i < v0 + 9 ? [n[0] - b[0], n[1] - b[1]] : [b[0] - a[0], b[1] - a[1]], m = Math.hypot(...D) || l; water.c[i] = D[0] / m * .5 + .5; water.c[i + 1] = D[1] / m * .5 + .5; water.c[i + 2] = lv ? 1 : 0; }
     }
     this.mesh(c, water, this.mat.water, false);
   }
@@ -566,7 +569,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
     for (const L of Q) if (L.length) yield* this.block(c, L);
   }
   *block(c, L) {
-    const ox = c.i * CH, oz = c.j * CH, G = { brick: new Geo(), plaster: new Geo(), shop: new Geo(), house: new Geo(), slate: new Geo(), sign: new Geo(), plain: new Geo(), thin: new Geo(), seam: new Geo() }, tanks = [], homes = [], road = (x, z) => { const n = this.near(x + ox, z + oz); return n && [this.route[n.i].x - ox, this.route[n.i].z - oz]; }, free = (x, z) => this.surface(x + ox, z + oz).kind === 3;
+    const ox = c.i * CH, oz = c.j * CH, G = { brick: new Geo(), plaster: new Geo(), shop: new Geo(), house: new Geo(), slate: new Geo(), sign: new Geo(), plain: new Geo(), thin: new Geo(), seam: new Geo(), bulb: new Geo() }, shine = c.shine ||= new Shine(), tanks = [], homes = [], road = (x, z) => { const n = this.near(x + ox, z + oz); return n && [this.route[n.i].x - ox, this.route[n.i].z - oz]; }, free = (x, z) => this.surface(x + ox, z + oz).kind === 3;
     const paints = [0xe6dcc8, 0xe3ccaf, 0xd3ac96, 0xc3cdc8, 0xdccb91, 0xd3cbbe, 0xcf9f86, 0xb0bfb2, 0xe2ded6, 0xc7b0b4, 0xb1c0cb], tin = [0x3c6e8f, 0xa33a2e, 0x4c7f5b, 0x8a8f93, 0xd08a2e];
     let k = 0; for (const b of L) {
       if (++k % 2 === 0) yield; const q = rng(b.i + 3), p = b.p.map(v => [v[0] - ox, v[1] - oz]), n = p.length;
@@ -583,12 +586,12 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       for (let i = 0; i < n; i++) {
         const a = p[i], d = p[(i + 1) % n], len = Math.hypot(d[0] - a[0], d[1] - a[1]); if (len < .3) continue;
         const wall = (geo, yb, yt, uv, col) => geo.quad([d[0], yb, d[1]], [a[0], yb, a[1]], [a[0], yt, a[1]], [d[0], yt, d[1]], col, uv);
-        const s = Math.max(.34, Math.round(len / 3)), su = (q() * 6 | 0) / 6; wall(G.shop, y - .15, y1, [su, 0, su + s / 6, 0, su + s / 6, 1, su, 1], brick ? 0xe6cbb8 : tint); if (y - y0 > .75) wall(G.plain, y0, y - .15, [0, 0, 1, 0, 1, 1, 0, 1], 0x9a8f80);
+        const s = Math.max(.34, Math.round(len / 3)), sk = q() * 8 | 0, su = sk / 8; wall(G.shop, y - .15, y1, [su, 0, su + s / 8, 0, su + s / 8, 1, su, 1], brick ? 0xe6cbb8 : tint); if (s >= 1) { this.shopLights(G, shine, a, d, len, s, sk, y1, ox, oz); if (core && b.lv > 1 && len > 4.5) this.wallLamp(c, G, shine, a, d, len, y, ox, oz); } if (y - y0 > .75) wall(G.plain, y0, y - .15, [0, 0, 1, 0, 1, 1, 0, 1], 0x9a8f80);
         const u = Math.max(.4, Math.round(len / 2.5)) / 4, v = (b.lv - 1) / 4; if (b.lv > 1) wall(g, y1, y2, [uo, vo, uo + u, vo, uo + u, vo + v, uo, vo + v], tint);
         if (len < 2.6) continue;
         const nx = (d[1] - a[1]) / len, nz = -(d[0] - a[0]) / len, mx = (a[0] + d[0]) / 2, mz = (a[1] + d[1]) / 2, tx = (d[0] - a[0]) / len, tz = (d[1] - a[1]) / len;
         if (q() < .55) { // sign board
-          const w = Math.min(len * .42, 1.9), k = q() * 32 | 0, su = (k % 2) / 2, sv = 1 - ((k >> 1) + 1) / 16, e = .1, yy = y1 - .22;
+          const w = Math.min(len * .42, 1.9), pk = q(), own = SHOPS[(sk + (s >> 1)) % 8]?.names, k = own ? own[pk * own.length | 0] : pk * 32 | 0, su = (k % 2) / 2, sv = 1 - ((k >> 1) + 1) / 16, e = .1, yy = y1 - .22;
           const A = [mx + tx * w + nx * e, yy - w * .13, mz + tz * w + nz * e], B = [mx - tx * w + nx * e, yy - w * .13, mz - tz * w + nz * e]; G.sign.quad(A, B, [B[0], yy + w * .13, B[2]], [A[0], yy + w * .13, A[2]], 0xffffff, [su, sv, su + .5, sv, su + .5, sv + 1 / 16, su, sv + 1 / 16]);
         }
         if (q() < .3) { const w = len * .46, e = .75, yy = y1 - .5, f = o => [[mx + tx * o + nx * .04, yy, mz + tz * o + nz * .04], [mx + tx * o + nx * e, yy - .32, mz + tz * o + nz * e]], A = f(w), B = f(-w); G.thin.quad(A[1], B[1], B[0], A[0], tin[q() * tin.length | 0]); }
@@ -607,8 +610,20 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       const A = homes[i], q = rng(A.n + 77); let D = null, d = 26; for (let j = 0; j < i; j++) { const e = Math.hypot(homes[j].x - A.x, homes[j].z - A.z); if (e < d && e > 7) { d = e; D = homes[j]; } } if (!D || q() > (this.trail ? .8 : .3)) continue;
       let best = null, m = 1e9; for (const u of [A.a, A.b]) for (const v of [D.a, D.b]) { const e = Math.hypot(u[0] - v[0], u[2] - v[2]); if (e < m && e > 2) { m = e; best = [u, v]; } } if (best) flags(G.thin, ...best, .25 + m * .035, q);
     }
-    for (const k in G) this.mesh(c, G[k], this.mat[k], k !== 'sign' && k !== 'thin' && k !== 'seam', k !== 'seam');
+    for (const k in G) this.mesh(c, G[k], this.mat[k], k !== 'sign' && k !== 'thin' && k !== 'seam' && k !== 'bulb', k !== 'seam' && k !== 'bulb');
     this.inst(c, this.proto.tank, tanks.map(t => [...t, 1, 0]));
+  }
+  // Open shops: a tube light under the lintel, and light on the ground in front
+  shopLights(G, shine, a, d, len, s, sk, y1, ox, oz) {
+    const tx = (a[0] - d[0]) / len, tz = (a[1] - d[1]) / len, nx = -tz, nz = tx, out = (nx * (d[1] - a[1]) - nz * (d[0] - a[0])) / len > 0 ? 1 : -1, X = nx * out, Z = nz * out;
+    for (let j = 0; j < s; j++) { const f = SHOPS[(sk + j) % 8]; if (!f) continue; const t = (j + .5) / s * len, x = d[0] + tx * t, z = d[1] + tz * t; if (this.insideBuilding(x + X * .8 + ox, z + Z * .8 + oz)) continue; shopSpill(shine, x + ox, z + oz, tx, tz, X, Z, len / s * .4, y1 - 2.9, f.c, f.k * 1.5);
+      const w = f.tube / 2, yy = y1 - .47, e = .07, h = .022; if (w) { G.bulb.quad([x - tx * w + X * e, yy - h, z - tz * w + Z * e], [x + tx * w + X * e, yy - h, z + tz * w + Z * e], [x + tx * w + X * e, yy + h, z + tz * w + Z * e], [x - tx * w + X * e, yy + h, z - tz * w + Z * e], f.c); } }
+  }
+  // Old-town houses carry the street lamps on their own walls, a good stone's throw apart
+  wallLamp(c, G, shine, a, d, len, y, ox, oz) {
+    const L = c.wallLamps ||= [], nx = (d[1] - a[1]) / len, nz = -(d[0] - a[0]) / len, x = (a[0] + d[0]) / 2, z = (a[1] + d[1]) / 2, X = x + nx * .95, Z = z + nz * .95; if (L.some(l => Math.hypot(l[0] - X, l[2] - Z) < 19) || this.insideBuilding(x + nx * 2.4 + ox, z + nz * 2.4 + oz)) return;
+    const n = this.near(X + ox, Z + oz); if (!(this.urban(X + ox, Z + oz) >= 3) || n && n.d < n.w / 2 + 1) return; const col = (Math.abs(X * 7 + Z * 3) | 0) % 3 ? 0xffb765 : 0xe6eeff, yaw = Math.atan2(nx, nz), h = y + 4.75, m = o => new THREE.Matrix4().makeRotationY(yaw).setPosition(x + nx * o, h, z + nz * o);
+    G.plain.m = m(.45); G.plain.box(0, .06, 0, .035, .035, .9, 0x55585a); G.plain.m = m(.95); G.plain.box(0, .05, 0, .2, .09, .36, 0x8f9291); G.bulb.m = G.plain.m; G.bulb.box(0, -.01, 0, .15, .03, .26, col); G.plain.m = G.bulb.m = null; L.push([X, h - .1, Z, col]); lampPool(this, shine, X + ox, Z + oz, y, 16, col, 3.2);
   }
   temple(G, b, p, y, y0, q) {
     const n = p.length, cx = p.reduce((s, v) => s + v[0], 0) / n, cz = p.reduce((s, v) => s + v[1], 0) / n;
@@ -638,6 +653,18 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
     list.forEach(([x, y, z, s, r], i) => m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(U, r), S.set(s, s * (.85 + (i * 7 % 5) * .08), s))));
     m.castShadow = true; m.receiveShadow = false; c.g.add(m); return [m];
   }
+  // Trees and low plants: full shapes only in a circle round the rider, light ones (or none) beyond. Both share one list of places.
+  grove(c, k, list) {
+    if (!list.length) return; const low = !this.cheap[k], mat = this.mat.leaf, [f] = this.inst(c, this.cheap[k] || this.proto[k], list, mat), n = low ? f : new THREE.InstancedMesh(this.proto[k], mat, list.length); f.castShadow = false; n.castShadow = !low; n.receiveShadow = low; f.computeBoundingSphere(); if (!low) { n.boundingSphere = new THREE.Sphere(); c.g.add(n); }
+    f.userData.grove = n.userData.grove = true; n.userData.low = low; // grass is too small for the mirrors
+    (c.groves ||= []).push({ n, f: low ? null : f, all: f.instanceMatrix.array.slice(), R: low ? 58 : k === 'pine' ? 84 : 72, sum: -1 });
+  }
+  thin(c) {
+    for (const g of c.groves || []) { const { n, f, all, R } = g, X = this.px - c.i * CH, Z = this.pz - c.j * CH, N = all.length / 16; let a = 0, b = 0, sum = 0; const far = X < -R || Z < -R || X > CH + R || Z > CH + R;
+      if (!far) for (let i = 0; i < N; i++) { const x = all[i * 16 + 12] - X, z = all[i * 16 + 14] - Z; if (x * x + z * z < R * R) { a++; sum = (sum * 31 + i + 1) % 1e9; } } if (sum === g.sum) continue; g.sum = sum; a = 0; const A = n.instanceMatrix.array, B = f?.instanceMatrix.array;
+      for (let i = 0; i < N; i++) { const x = all[i * 16 + 12] - X, z = all[i * 16 + 14] - Z, near = !far && x * x + z * z < R * R; if (!near && !B) continue; const D = near ? A : B; let o = (near ? a++ : b++) * 16; for (let j = i * 16, e = j + 16; j < e;) D[o++] = all[j++]; }
+      n.count = a; n.visible = a > 0; if (a) n.instanceMatrix.needsUpdate = true; if (f) { n.boundingSphere.center.set(X, this.near(this.px, this.pz)?.h ?? this.base(this.px, this.pz), Z); n.boundingSphere.radius = R + 45; f.count = b; f.visible = b > 0; f.instanceMatrix.needsUpdate = true; } }
+  }
   // Far away: simpler trees, and no wires, signs, bushes or other bits too small to see. Every piece drawn costs processor time.
   // One mesh per material in a block: far fewer draw calls than a mesh for every stretch of road
   *weld(c) {
@@ -649,15 +676,15 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       for (const m of L.slice(1)) { m.geometry.dispose(); c.g.remove(m); } L[0].geometry.dispose(); L[0].geometry = out;
     }
   }
-  lod(c) { const near = c.d < 200; for (const m of c.g.children) if (m.userData.close) m.visible = c.d < 150; else if (m.userData.fine || (m.isInstancedMesh && !m.userData.kind)) m.visible = c.d < 350; else if (m.userData.kind) { m.geometry = (near ? this.proto : this.cheap)[m.userData.kind]; m.castShadow = near; } }
+  lod(c) { this.thin(c); for (const m of c.g.children) if (m.userData.grove) continue; else if (m.userData.close) m.visible = c.d < 150; else if (m.userData.fine || m.isInstancedMesh) m.visible = c.d < 350; }
   *stageProps(c) {
-    const q = rng(c.i * 911 + c.j * 77 + 5), ox = c.i * CH, oz = c.j * CH, T = { pine: [], cedar: [], rhodo: [], leaf: [], bush: [] }; c.things = []; c.obs = []; const ob = (x, z, r, name) => c.obs.push([x + ox, z + oz, r, name]); // what the bike can hit
+    const q = rng(c.i * 911 + c.j * 77 + 5), ox = c.i * CH, oz = c.j * CH, T = { pine: [], young: [], cedar: [], rhodo: [], leaf: [], bush: [], fern: [], grass: [], straw: [] }, S = new Geo(), A0 = this.trail; c.things = []; c.obs = []; const ob = (x, z, r, name) => c.obs.push([x + ox, z + oz, r, name]); // what the bike can hit
     for (let i = 0; i < 210; i++) {
       if (i % 15 === 14) yield;
       const x = ox + q() * CH, z = oz + q() * CH, f = this.isForest(x, z), u = this.urban(x, z), roll = q(), s = .7 + q() * .7, a = q() * 6.28;
       const high = this.trail?.real; if (high && (this.base(x, z) > 4000 || (this.bed && this.riverAt(x, z)?.d < 15))) continue;
       if (roll > (f ? .82 : this.trail ? this.trail.pal.trees : u > 6 ? .015 : u > 1 ? .07 : .2)) continue;
-      const g = this.surface(x, z); if (g.kind < 2 || this.mouthAt(x, z, 2) || (g.near && g.near.d < g.near.w / 2 + 4)) continue;
+      const g = this.surface(x, z); if (g.kind < 2 || this.mouthAt(x, z, 2) || (g.near && (g.near.d < g.near.w / 2 + 4 || this.inCrag(x, z, g.near)))) continue; if (f && A0 && !A0.real && roll * 733 % 1 < (g.near ? .3 : .42)) continue; // the woods along the road are planted further down
       if (u && (this.walls(x, z, 2.2) || this.insideBuilding(x, z))) continue;
       if (tier(this, x, z) !== null && a > .5) continue; // fields are kept clear, but for a tree here and there
       let k = roll < .012 || (this.trail?.pal.arid && roll < .044) ? 'bush' : f && g.h > 1250 ? 'pine' : roll * 40 % 1 < .28 ? 'bush' : roll * 91 % 1 < .25 ? 'pine' : 'leaf';
@@ -665,11 +692,11 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
         const g1 = Math.sin(x * .021 + Math.sin(z * .017) * 1.8) + Math.sin(z * .026 - x * .012) * .6, g2 = Math.sin(x * .0093 - z * .012 + 2) + Math.sin(z * .019) * .5, t = roll * 57 % 1;
         k = high ? (!f ? (t < .7 ? 'bush' : 'pine') : g1 > 1.15 && g.h < 3500 && t < .6 ? 'rhodo' : g2 > .4 && t < .7 ? 'cedar' : 'pine') : g1 > .85 && g.h > 1150 && t < .75 ? 'rhodo' : g2 > .15 && g.h > 1250 && t < .8 ? 'cedar' : f || t < .5 ? 'pine' : 'leaf';
       }
-      const s2 = s * (u ? .8 : 1); T[k].push([x - ox, g.h - .15, z - oz, s2, a]); ob(x - ox, z - oz, k === 'bush' ? .75 * s2 : ({ pine: .23, cedar: .32, rhodo: .22 }[k] || .25) * s2, k === 'bush' ? '' : 'a tree');
+      if (k === 'pine' && roll * 313 % 1 < (f ? .26 : .5)) k = 'young'; const s2 = (k === 'pine' ? .72 + (s - .7) * .62 : s) * (u ? .8 : 1); T[k].push([x - ox, g.h - .3, z - oz, s2, a]); ob(x - ox, z - oz, k === 'bush' ? .75 * s2 : ({ pine: .3, young: .2, cedar: .32, rhodo: .22 }[k] || .25) * s2, k === 'bush' ? '' : 'a tree');
     }
-    const G = new Geo(), thin = new Geo(), wire = [], lane = [], lamps = [], R = this.route, stops = this.boards || (this.boards = this.makeBoards());
+    const G = new Geo(), thin = new Geo(), wire = [], lane = [], lamps = [], bulbs = new Geo(), shine = c.shine ||= new Shine(), R = this.route, stops = this.boards || (this.boards = this.makeBoards());
     const A = this.trail; if (A) for (let i = 0; i < (A.pal.arid ? 46 : 14); i++) { // loose rock, bigger away from the track
-      const x = ox + q() * CH, z = oz + q() * CH, n = this.near(x, z), d = n ? n.d - n.w / 2 : 80; if (d < 5 || (this.bed && this.onBridge(x, z, 3)) || tier(this, x, z) !== null || this.insideBuilding(x, z) || this.walls(x, z, 2)) continue; const s = (.3 + q() * q() * 2.4) * Math.min(1, .3 + d / 60), y = this.meshAt(x, z); if (s > .28) ob(x - ox, z - oz, s * .62, 'a rock'); rock(G, x - ox, y + s * .2, z - oz, s * .85, s * .62, s * .7, i, A.pal.arid ? [0x9b7f61, 0x8a6d52, 0xa98d6c][q() * 3 | 0] : [0x77766c, 0x68675d, 0x85836f][q() * 3 | 0]);
+      const x = ox + q() * CH, z = oz + q() * CH, n = this.near(x, z), d = n ? n.d - n.w / 2 : 80; if (d < 5 || (this.bed && this.onBridge(x, z, 3)) || this.inCrag(x, z, n) || tier(this, x, z) !== null || this.insideBuilding(x, z) || this.walls(x, z, 2)) continue; const s = (.3 + q() * q() * 2.4) * Math.min(1, .3 + d / 60), y = this.meshAt(x, z); if (s > .28) ob(x - ox, z - oz, s * .62, 'a rock'); boulder(S, x - ox, y + s * .16, z - oz, s * .9, s * .66, s * .76, i, stoneCol(A.pal.arid, q()), s > .7);
     }
     if (A?.bridges) for (const b of A.bridges) if (this.ck(b.x, b.z) === key(c.i, c.j)) { // steel truss bridge on stone piers, prayer flags along the rails
       const L = b.r + 2, w = A.width / 2 + .45, s0 = R[this.nearestIndex(b.x, b.z)].s, e = [-1, 1].map(s => this.along(s0 + s * (L + 1)).h), up = (e[1] - e[0]) / (2 * L + 2), y = (e[0] + e[1]) / 2, n = 10, d = L * 2 / n; G.m = new THREE.Matrix4().makeRotationY(Math.atan2(b.dx, b.dz)).multiply(new THREE.Matrix4().makeRotationX(-Math.atan(up))).setPosition(b.x - ox, y, b.z - oz); const m = G.m.clone(), rust = 0x6d7673, dark = 0x565e5c;
@@ -677,6 +704,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
         for (let i = 0; i < n; i++) { const q = Math.atan2(1.2, d) * (i % 2 ? 1 : -1); G.m = m.clone().multiply(new THREE.Matrix4().makeRotationX(q).setPosition(s * w, .7, -L + (i + .5) * d)); G.box(0, 0, 0, .06, .06, Math.hypot(d, 1.2), dark); G.m = m; } }
       G.m = null; for (const s of [-1, 1]) { const f = u => [b.x + b.dx * u + b.dz * w * s - ox, y + up * u + 1.5, b.z + b.dz * u - b.dx * w * s - oz]; for (let i = 0; i < 4; i++) flags(thin, f(-L + i * L / 2), f(-L + (i + 1) * L / 2), .16, rng(i + s * 9 + 40), .34); }
     }
+    if (A?.crags) for (const s0 of this.rc.get(key(c.i, c.j)) || []) { yield; yield* crags(this, S, ob, s0, ox, oz); }
     for (const s0 of this.rc.get(key(c.i, c.j)) || []) for (let i = s0; i < Math.min(s0 + 16, R.length - 10); i++) {
       if (i % 4 === 0) yield; const p = R[i], at = (r, o) => [r.x + r.dz * o - ox, r.z - r.dx * o - oz], city = p.x > -9000, open = (r, o, pad = .5) => this.mouthAt(r.x + r.dz * o, r.z - r.dx * o, pad);
       const pole = k => { for (const d of [0, 1, -1, 2, -2, 3, -3]) { const r = R[clamp(k + d, 0, R.length - 1)]; if (!open(r, r.w / 2 + 1.35)) return r; } return R[k]; }; // poles step aside for side roads
@@ -685,7 +713,7 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       if (!A && i % 9 === 0) { // electric pole and its sagging cables
         const p = pole(i), n = pole(i + 9), a = at(p, p.w / 2 + 1.35), b = at(n, n.w / 2 + 1.35); ob(a[0], a[1], .13, 'an electric pole'); G.cyl(a[0], p.h - .4, a[1], .13, .09, 8.4, city ? 0x9b9890 : 0x6b5644, 6); G.box(a[0], p.h + 7.2, a[1], .1, .1, 1.3, 0x55524c);
         for (let w = 0; w < (city ? 6 : 3); w++) { const y = 7.3 - (w > 2 ? 1 + w * .22 : 0), dz = (w % 3 - 1) * .5, sag = .5 + q() * (city ? .9 : .4); let P = null; for (let k = 0; k <= 5; k++) { const t = k / 5, v = [a[0] + (b[0] - a[0]) * t, p.h + (n.h - p.h) * t + y - sag * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t + dz]; if (P) wire.push(...P, ...v); P = v; } }
-        if (city) { G.box(a[0], p.h + 6.2, a[1], .5, .16, .5, 0xd8d4c4); lamps.push(a[0], p.h + 6.1, a[1]); }
+        if (city) { const h = at(p, p.w / 2 - .75), yaw = Math.atan2(p.dz, -p.dx), col = i % 4 ? 0xffb765 : 0xe9efff; G.m = new THREE.Matrix4().makeRotationY(yaw).setPosition((a[0] + h[0]) / 2, p.h + 6.42, (a[1] + h[1]) / 2); G.box(0, 0, 0, .055, .055, 2.1, 0x6d6f70); G.m = new THREE.Matrix4().makeRotationY(yaw).setPosition(h[0], p.h + 6.4, h[1]); G.box(0, 0, 0, .26, .11, .62, 0x9a9d9c); bulbs.m = G.m; bulbs.box(0, -.065, 0, .19, .03, .44, col); G.m = bulbs.m = null; lamps.push(h[0], p.h + 6.25, h[1], col); lampPool(this, shine, h[0] + ox, h[1] + oz, p.h, 19, col, i % 4 ? 3.6 : 3); }
       }
       if (!city && !A) for (const s of [-1, 1]) { // painted guard stones where the hill drops away
         if (i % 2) continue; const o = p.w / 2 + 1.05, e = at(p, o * s), wx = p.x + p.dz * (o + 22) * s, wz = p.z - p.dx * (o + 22) * s; if (this.base(wx, wz) > p.h - 3.5 || open(p, o * s)) continue; ob(e[0], e[1], .16, 'a guard stone');
@@ -693,9 +721,15 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
       }
       if (!A && i % 250 === 125 && !open(p, p.w / 2 + 1.3)) { const e = at(p, p.w / 2 + 1.3); ob(e[0], e[1], .2, 'a kilometre stone'); G.box(e[0], p.h + .35, e[1], .42, .7, .26, 0xf4f1e8); G.box(e[0], p.h + .78, e[1], .42, .2, .26, 0xe3b11f, .7, 1); }
       if (!city) for (const s of [-1, 1]) if (q() < .75) { // scrub and boulders on the verge
-        const o = p.w / 2 + 2.6 + q() * q() * 9, e = at(p, o * s), wx = e[0] + ox, wz = e[1] + oz, n = this.near(wx, wz); if (n.d < n.w / 2 + 2 || (this.bed && (this.riverAt(wx, wz)?.d < 15 || this.onBridge(wx, wz, 3))) || this.surface(wx, wz).kind < 3 || (this.urban(wx, wz) && (this.walls(wx, wz, 1.5) || this.insideBuilding(wx, wz)))) continue;
-        const y = this.height(wx, wz, n); if (q() < .72) { const z = .4 + q() * .9; T.bush.push([e[0], y - .12, e[1], z, q() * 6.28]); ob(e[0], e[1], z * .7, ''); } else { const z = .25 + q() * .6; if (z > .32) ob(e[0], e[1], z * .6, 'a boulder'); rock(G, e[0], y + z * .15, e[1], z * .75, z * .55, z * .62, i, [0x8d867b, 0x7b756b, 0x9a9184][q() * 3 | 0]); }
+        const o = p.w / 2 + 2.6 + q() * q() * 9, e = at(p, o * s), wx = e[0] + ox, wz = e[1] + oz, n = this.near(wx, wz); if (n.d < n.w / 2 + 2 || (this.bed && (this.riverAt(wx, wz)?.d < 15 || this.onBridge(wx, wz, 3))) || this.surface(wx, wz).kind < 3 || this.inCrag(wx, wz, n) || (this.urban(wx, wz) && (this.walls(wx, wz, 1.5) || this.insideBuilding(wx, wz)))) continue;
+        const y = this.meshAt(wx, wz); if (Math.abs(this.meshAt(wx + 1, wz) - y) + Math.abs(this.meshAt(wx, wz + 1) - y) > .75) continue; if (q() < .72) { const z = .4 + q() * .9; T.bush.push([e[0], y - .12, e[1], z, q() * 6.28]); ob(e[0], e[1], z * .7, ''); } else { const z = .25 + q() * .6; if (z > .32) ob(e[0], e[1], z * .6, 'a boulder'); boulder(S, e[0], y + z * .12, e[1], z * .8, z * .58, z * .68, i, stoneCol(A?.pal.arid, q()), z > .5); }
       }
+      if (!city) for (const s of [-1, 1]) { // grass, ferns and, in the woods, tall trees close to the road
+        const dry = !!A?.pal.arid, spot = (o, room) => { const e = at(p, o * s), wx = e[0] + ox, wz = e[1] + oz, n = this.near(wx, wz); if (!n || n.d < n.w / 2 + room || (this.bed && (this.riverAt(wx, wz)?.d < 14 || this.onBridge(wx, wz, 3))) || Math.abs(this.meshAt(wx + 1, wz) - this.meshAt(wx - 1, wz)) + Math.abs(this.meshAt(wx, wz + 1) - this.meshAt(wx, wz - 1)) > 1.5 || this.inCrag(wx, wz, n, .4) || A?.fords.some(f => Math.abs((wx - f.x) * f.dx + (wz - f.z) * f.dz) < 7 && Math.hypot(wx - f.x, wz - f.z) < 160) || this.mouthAt(wx, wz, .6) || (this.sg.size && this.surface(wx, wz).kind < 3) || (this.urban(wx, wz) && (this.walls(wx, wz, room > 2 ? 2 : .7) || this.insideBuilding(wx, wz)))) return null; return [e[0], this.meshAt(wx, wz), e[1], wx, wz]; }, wood = !dry && this.isForest(p.x + p.dz * 12 * s, p.z - p.dx * 12 * s) && p.h < 3700;
+        for (let k = dry ? 1 : wood ? 9 : 6; k--;) { const u = q(), o = p.w / 2 + .5 + u ** 1.7 * 16, t = q(), z = (.45 + q() * .75) * (.8 + u * .5), a = q() * 6.28, v = spot(o, .6); if (!v || (dry && t > .5)) continue; T[dry ? 'straw' : wood && u > .3 && t < .5 ? 'fern' : t > (wood ? .84 : .6) ? 'straw' : 'grass'].push([v[0], v[1] - .06, v[2], z, a]); }
+        if (wood) for (let k = 0; k < 2; k++) { const u = q(), t = q(), z = .74 + q() * .38, a = q() * 6.28; if (t > .5) continue; const v = spot(p.w / 2 + 3.7 + u ** 1.3 * 40, 3.5); if (!v || tier(this, v[3], v[4]) !== null) continue; const K = t < .37 ? 'pine' : 'young'; T[K].push([v[0], v[1] - .3, v[2], z, a]); ob(v[0], v[2], (K === 'pine' ? .3 : .2) * z, 'a tree'); }
+      }
+      if (A?.posts && i % 3 === 0) for (const [f, t, s] of A.posts) if (p.s > f * this.length && p.s < t * this.length) { const e = at(p, (p.w / 2 + 1.05) * s), y = this.surface(e[0] + ox, e[1] + oz).h; ob(e[0], e[1], .07, 'a guard post'); post(G, e[0], y, e[1], Math.atan2(p.dx, p.dz)); }
       const bd = stops.get(i);
       if (bd) {
         const o = p.w / 2 + 1.9, e = at(p, o), yaw = Math.atan2(-p.dx, -p.dz), m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.28), new THREE.MeshLambertMaterial({ map: bd, side: THREE.DoubleSide })); m.position.set(e[0], p.h + 3.1, e[1]); m.rotation.y = yaw; m.userData.own = true; c.g.add(m); ob(e[0], e[1], .08, 'a sign post');
@@ -706,12 +740,13 @@ const low = R.map(p => p.h - (p.b || 0)); R.forEach((p, i) => { const a = Math.m
         flags(thin, [a[0], y, a[1]], [b[0], y, b[1]], 1.25, rng(i));
       }
     }
-    yield* furnish(this, c, rng(c.i * 517 + c.j * 131 + 9), CH, key(c.i, c.j), { G, thin, wire: lane, ob, lamps, around: [-1, 0, 1].flatMap(a => [-1, 0, 1].flatMap(b => this.pieces.get(key(c.i + a, c.j + b)) || [])) });
-    for (const k in T) this.inst(c, this.proto[k], T[k], this.mat.leaf).forEach(m => { m.userData.kind = this.cheap[k] && k; }); yield* this.weld(c); this.lod(c);
+    yield* furnish(this, c, rng(c.i * 517 + c.j * 131 + 9), CH, key(c.i, c.j), { G, thin, wire: lane, ob, lamps, bulbs, shine, around: [-1, 0, 1].flatMap(a => [-1, 0, 1].flatMap(b => this.pieces.get(key(c.i + a, c.j + b)) || [])) });
+    for (const k in T) if (k === 'bush') this.inst(c, this.proto[k], T[k], this.mat.leaf); else this.grove(c, k, T[k]); yield* this.weld(c); this.lod(c);
     c.g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); // scenery never moves
-    this.mesh(c, G, this.mat.plain, true); this.mesh(c, thin, this.mat.thin, false, false);
+    this.mesh(c, G, this.mat.plain, true); this.mesh(c, S, this.mat.stone, true); this.mesh(c, thin, this.mat.thin, false, false); this.mesh(c, bulbs, this.mat.bulb, false, false);
     for (const L of [wire, lane]) if (L.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); const l = new THREE.LineSegments(g, this.mat.wire); l.userData.own = true; l.userData[L === lane ? 'close' : 'fine'] = true; c.g.add(l); }
-    if (lamps.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3)); const l = new THREE.Points(g, this.mat.lamp); l.userData.own = true; c.g.add(l); }
+    shine.pack(); for (const l of c.wallLamps || []) lamps.push(...l);
+    if (lamps.length) { const g = new THREE.BufferGeometry(); const P = [], K = [], k = new THREE.Color(); for (let i = 0; i < lamps.length; i += 4) { P.push(lamps[i], lamps[i + 1], lamps[i + 2]); k.set(lamps[i + 3]).toArray(K, K.length); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); const l = new THREE.Points(g, this.mat.lamp); l.userData.own = true; c.g.add(l); }
     this.lod(c);
   }
   hide() { this.queue.length = 0; this.lc = null; for (const c of this.chunks.values()) { c.g.traverse(o => { if (o.userData.own) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); this.scene.remove(c.g); } this.chunks.clear(); if (this.farMesh) this.farMesh.visible = false; }

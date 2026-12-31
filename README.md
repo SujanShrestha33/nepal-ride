@@ -26,6 +26,7 @@ Nepal Ride is about the feeling of travelling by bike: squeezing through Asan, c
 | <img src="docs/asan.jpg" alt="Classic 350 in the streets of Asan"><br>**Asan**, Classic 350, morning | <img src="docs/swayambhu.jpg" alt="Hunter 350 on the Ring Road at sunset"><br>**Swayambhu**, Hunter 350, evening |
 | <img src="docs/manang.jpg" alt="Himalayan 450 on the dirt road near Pisang"><br>**Pisang**, Himalayan 450, day | <img src="docs/mustang.jpg" alt="Xpulse 200 on a long dusty straight"><br>**Mustang valley**, Xpulse 200 4V, day |
 | <img src="docs/highway.jpg" alt="Continental GT 650 on the highway at Naubise"><br>**Naubise**, Continental GT 650, evening | <img src="docs/kalanki.jpg" alt="Duke 250 at Kalanki at night"><br>**Kalanki**, Duke 250, night |
+| <img src="docs/pines.jpg" alt="Continental GT 650 on a cracked road through tall pines"><br>**Pine road**, Continental GT 650, evening | <img src="docs/asan-night.jpg" alt="Hunter 350 under the street lamps of Asan at night"><br>**Asan**, Hunter 350, night |
 
 ## The bikes
 
@@ -44,13 +45,15 @@ Each has its own handlebar, working instruments, mirrors, paint choices, gearing
 
 - **Kathmandu to the Prithvi Highway:** Asan, Basantapur, Swayambhu, Kalanki, Nagdhunga pass and Naubise.
 - **The Manang road, Annapurna:** about 30 km through Chame, Pisang and Braka. A few gaps in the survey are filled in by hand.
-- **Off-road trails:** Mustang valley and Forest hills, with long straights, jumps and streams. These two are invented.
+- **Pine road:** a worn tar road through tall pines, past rock walls and above a river. Invented.
+- **Off-road trails:** Mustang valley, with red cliffs and a river canyon, and Forest hills, with jumps and streams. These two are invented.
 
 Every place can be ridden in the morning, day, evening or night.
 
 ## Features
 
 **Riding**
+- Ignition key, starter button and engine kill switch that turn, press and click on the bike
 - Manual gears with neutral, clutch and engine stalling, or automatic if you prefer
 - Suspension that reacts to speed bumps, potholes, kerbs and rough ground, differently on each bike
 - Grip that changes on tarmac, gravel, mud and sand, so you can slide or fall
@@ -66,6 +69,9 @@ Every place can be ridden in the morning, day, evening or night.
 
 | Key | Action |
 |---|---|
+| `I` | Ignition key on / off |
+| `B` | Starter |
+| `K` | Engine kill switch |
 | `W` / `↑` | Throttle (hold `Shift` for part throttle) |
 | `S` / `↓` | Brake, then roll back |
 | `A` `D` / `←` `→` | Steer and lean |
@@ -83,7 +89,7 @@ Touch buttons appear on phones and tablets.
 
 **Game controller:** left stick steers, right trigger is throttle, left trigger is brake, and the right and left shoulder buttons shift up and down.
 
-> **First ride:** you start in neutral. Press `E` for first gear, then `W`. If the engine stalls, press `Q` down to first or neutral, then press the throttle to restart.
+> **First ride:** turn the key with `I` and press `B` to start the engine. You are in neutral: press `E` for first gear, then `W`. If the engine stalls, press `Q` down to first or neutral, then `B` to restart.
 
 ## Run it on your computer
 
@@ -105,11 +111,13 @@ To host it, upload the contents of `game/` to any static host. `studio.html`, a 
 game/                 The whole game
   main.js             Game loop, riding physics, camera and menus
   world.js            Roads, buildings and terrain
-  trail.js            The two off-road trails
+  trail.js            The pine road and the two off-road trails
+  wild.js             Pines, ferns, rock walls, boulders and sunbeams
   village.js          Hill villages (terrace.js: farm terraces)
   specs.js            Bike data and paint colours
   bikes.js, hunter.js, classic.js, xpulse.js, himalayan.js, duke.js, gt.js
                       Bike models
+  lock.js             Ignition key, kill switch and starter
   tall.js             Parts the Himalayan and Xpulse share (mirrors, screens, tank top)
   fall.js             Coming off the bike
   meters.js           Instruments (mirrors.js: mirrors)
@@ -117,6 +125,7 @@ game/                 The whole game
   traffic.js, vehicles.js, people.js
                       Traffic and pedestrians
   light.js, photo.js  Lighting, reflections and surface materials
+  city.js, shops.js    Street lamps at night and shop fronts
   audio.js            Sounds
   world.json, manang.json
                       Processed map data
@@ -136,7 +145,7 @@ serve.mjs             Small local server
 - `python tools/fetch_data.py`, then `node tools/build_world.mjs`, makes `game/world.json`.
 - `python tools/fetch_manang.py`, then `node tools/build_manang.mjs`, makes `game/manang.json`.
 - For a new Kathmandu-side route, change `WAYPOINTS`, `CITY` and `CORRIDOR` in `fetch_data.py`, plus the area constants in `build_world.mjs`.
-- To change an off-road trail, edit `path`, `bumps` and `pal` in `game/trail.js`.
+- To change a trail, edit `path`, `bumps`, `crags`, `gorge` and `pal` in `game/trail.js`.
 - `tools/trail.mjs`, `tools/overlap.mjs` and `tools/slopes.mjs` check trails, ground covering roads, and road grades.
 
 </details>

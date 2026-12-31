@@ -5,7 +5,7 @@ import { canvasTex } from './textures.js';
 import { SPECS } from './specs.js';
 import { drawHunter, drawPod, drawXpulse, drawHimalayan, drawSpeedo, drawTacho, drawClassic, drawDuke } from './meters.js';
 import { mirrorMat } from './mirrors.js';
-import * as CL from './classic.js'; import * as HU from './hunter.js'; import * as DK from './duke.js'; import * as GT from './gt.js'; import * as XP from './xpulse.js'; import * as HM from './himalayan.js'; import * as TL from './tall.js';
+import * as CL from './classic.js'; import * as HU from './hunter.js'; import * as DK from './duke.js'; import * as GT from './gt.js'; import * as XP from './xpulse.js'; import * as HM from './himalayan.js'; import * as TL from './tall.js'; import * as LK from './lock.js';
 import { V, sheet, upward, skin, merge, cast, circle, lathe, rbox, along, sideUV, fuse } from './shapes.js';
 export { SPECS } from './specs.js';
 export { buildRider } from './rider.js';
@@ -27,6 +27,8 @@ let TX; const textures = () => TX || (TX = {
   plate: canvasTex(256, 160, (g, w, h) => { g.fillStyle = '#b5121b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 58px "Baloo 2","Nirmala UI",sans-serif'; g.fillText('बा ०० प', w / 2, 72); g.fillText('००००', w / 2, 134); }, { repeat: false }),
 });
 // Paint job: X/Y convert bike coordinates (z forward, y up) to canvas pixels.
+// Key off: the clocks go dark. Needles stay visible, screens go black.
+function shade(c, d) { if (!(d.dark > 0)) return; const g = c.getContext('2d'); g.fillStyle = `rgba(6,7,9,${d.dark})`; g.fillRect(0, 0, c.width, c.height); }
 function paintTex(id, base, second, line, f, metal) {
   return canvasTex(2048, 1210, (g, W, H) => {
     const X = z => (z + 1.1) / 2.2 * W, Y = y => H - y / 1.3 * H, path = pts => { g.beginPath(); pts.forEach((p, i) => i ? (p.length > 2 ? g.bezierCurveTo(X(p[0]), Y(p[1]), X(p[2]), Y(p[3]), X(p[4]), Y(p[5])) : g.lineTo(X(p[0]), Y(p[1]))) : g.moveTo(X(p[0]), Y(p[1]))); };
@@ -38,6 +40,10 @@ function paintTex(id, base, second, line, f, metal) {
       for (const [o, w] of [[0, 9], [.013, 4]]) { path(edge.map(p => p.map((v, i) => i % 2 ? v + o : v))); g.strokeStyle = hex(line); g.lineWidth = w; g.stroke(); }
       
     } else if (id === 'gt') { // one deep colour, a fine double line along the tank and dark side panels
+      if (f.band) { // broad cream band round the front of the tank between gold lines
+        const a = [[.245, .98], [.245, .9, .22, .82, .15, .68]], b = [[.335, .98], [.335, .9, .315, .8, .25, .68]]; path([a[0], a[1], [b[1][4], b[1][5]], [b[1][2], b[1][3], b[1][0], b[1][1], ...b[0]]]); g.fillStyle = hex(f.band); g.fill();
+        for (const [q, s] of [[a, -1], [b, 1]]) for (const [o, w] of [[0, 7], [.009, 3]]) { path(q.map(p => p.map((v, i) => i % 2 ? v : v + s * o))); g.strokeStyle = hex(line); g.lineWidth = w; g.stroke(); }
+      }
       for (const [o, w] of [[0, 8], [.012, 3]]) { path([[.46, .8 + o], [.3, .762 + o, .1, .75 + o, -.24, .748 + o]]); g.strokeStyle = hex(line); g.lineWidth = w; g.stroke(); path([[-.6, .83 + o], [-.92, .872 + o]]); g.stroke(); }
       
     } else if (id === 'classic') CL.paint(g, W, H, path, { base, line, f, metal });
@@ -54,6 +60,7 @@ export function buildBike(id, colorIndex = 0) {
     black: M(0x17181a, .5, .25, D), plastic: M(0x1a1b1d, .78, 0, { bumpMap: tx.grain, bumpScale: .4, ...D }), satin: M(0x2a2c2f, .4, .6), engine: M(hima ? 0x3c3f42 : (gt || cl) && f.engine === 'alu' ? 0xa4a8ab : 0x1c1d1f, (gt || cl) && f.engine === 'alu' ? .3 : .46, (gt || cl) && f.engine === 'alu' ? .88 : .65), rubber: M(0x141414, .9, 0, D), tyre: M(0x191919, .93, 0, { bumpMap: hunter || dk ? tx.tread : null, bumpScale: 3 }), seat: M(hima ? 0x3a2f28 : 0x1d1c1c, .82, 0, { bumpMap: tx.seat, bumpScale: 2.2 }),
     cast: M(0x2b2e32, .43, .78, { bumpMap: tx.grain, bumpScale: .22, envMapIntensity: 1.35 }), bar: M(0x1d1f23, .24, .82, { envMapIntensity: 1.45 }), lens: M(0x000000, .05, 0, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), // cockpit: rough castings, polished black steel, meter glass
     chrome: M(0xdadddf, .13, 1), pipe: M(0xd2d4d4, .17, 1), spoke: M(0xb9bbba, .3, 1), disc: M(0x8d8e8d, .36, .95), alu: M(0xb4b8bb, .32, .95), steel: M(0x85898c, .36, .95, D), header: M(0x9a8a78, .28, .95), gold: M(0xb58128, .28, .95), spring: M(hunter ? 0x202124 : xp ? 0xb5121b : 0xc79a35, .4, .4), hole: M(0x050505, 1, 0, D), brass: M(0x8d7a45, .4, .8),
+    yoke: M(0x9ea2a6, .33, .88, { bumpMap: tx.grain, bumpScale: .12, envMapIntensity: 1.2 }),
     glass: M(0xdfe8ec, .04, .1, { transparent: true, opacity: .26, depthWrite: false, ...D }), mirrorL: mirrorMat(1, hunter ? 1 : tall ? TL.mirrorAspect(id) : 1.54), mirrorR: mirrorMat(-1, hunter ? 1 : tall ? TL.mirrorAspect(id) : 1.54), plate: new THREE.MeshLambertMaterial({ map: tx.plate, ...D }),
     lamp: M(0xffffff, .2, 0, { emissive: 0xfff2d8, emissiveIntensity: .5 }), tail: M(0x9a0b0b, .22, 0, { emissive: 0xff1a10, emissiveIntensity: .35 }), blinkL: M(0xe07a10, .22, 0, { emissive: 0xff8a00, emissiveIntensity: 0 }), blinkR: M(0xe07a10, .22, 0, { emissive: 0xff8a00, emissiveIntensity: 0 }), button: M(0xc02a1c, .5),
   };
@@ -121,8 +128,8 @@ export function buildBike(id, colorIndex = 0) {
     }
     add(new THREE.CylinderGeometry(.013, .013, .006, 6), 'alu', spin, [e * fx, .076, axle.z]); add(rbox(.04, .075, .055, .012), xp ? 'satin' : 'black', low, [e * fx, axle.y + .01, axle.z + .008]);
   });
-  for (const [y, h, m] of [[.045, .036, 'cast'], [-.12, .042, 'black']]) { both(e => { add(lathe([[.03, -h / 2], [.04, -h / 2 + .004], [.04, h / 2 - .004], [.036, h / 2]], 'y', 26), m, spin, [e * fx, y, axle.z]); }); const o = add(cast([[-.035, -.095], [.03, -.1], [axle.z + .024, -.09], [axle.z + .034, 0], [axle.z + .024, .09], [.03, .1], [-.035, .095], [-.045, 0]], y - h / 2, h, 1, { bevel: .005, seg: 32 }), m, spin); o.rotation.set(0, 0, 0); o.geometry.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); { const a = o.geometry; for (const q of Object.values(a.attributes)) for (let i = 0; i < q.count; i += 3) for (let k = 0; k < q.itemSize; k++) { const t = q.getComponent(i, k); q.setComponent(i, k, q.getComponent(i + 1, k)); q.setComponent(i + 1, k, t); } } }
-  add(new THREE.CylinderGeometry(.019, .021, .014, 6), 'steel', spin, [0, .07, 0]); add(new THREE.CylinderGeometry(.026, .026, .012, 24), 'black', spin, [0, .06, 0]);
+  for (const [y, h, m] of [[.045, .036, gt ? 'yoke' : 'cast'], [-.12, .042, 'black']]) { both(e => { add(lathe([[.03, -h / 2], [.04, -h / 2 + .004], [.04, h / 2 - .004], [.036, h / 2]], 'y', 26), m, spin, [e * fx, y, axle.z]); }); const o = add(cast([[-.035, -.095], [.03, -.1], [axle.z + .024, -.09], [axle.z + .034, 0], [axle.z + .024, .09], [.03, .1], [-.035, .095], [-.045, 0]], y - h / 2, h, 1, { bevel: .005, seg: 32 }), m, spin); o.rotation.set(0, 0, 0); o.geometry.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); { const a = o.geometry; for (const q of Object.values(a.attributes)) for (let i = 0; i < q.count; i += 3) for (let k = 0; k < q.itemSize; k++) { const t = q.getComponent(i, k); q.setComponent(i, k, q.getComponent(i + 1, k)); q.setComponent(i + 1, k, t); } } }
+  if (!gt) add(new THREE.CylinderGeometry(.019, .021, .014, 6), 'steel', spin, [0, .07, 0]); add(new THREE.CylinderGeometry(.026, .026, .012, 24), 'black', spin, [0, .06, 0]);
   { // caliper on the disc side, with hose
     const cx = s.fw / 2 + .016, c = U(0, s.fr, zf), a = 2.35, q = [cx, c[1] + Math.cos(a - .55) * .14, c[2] + Math.sin(a) * -.14 + .02]; add(cast([[-.036, -.05], [.03, -.045], [.04, 0], [.03, .05], [-.036, .045], [-.045, 0]], -.026, .052, 1, { bevel: .009 }), hunter || dk ? 'black' : 'gold', lup, [q[0], c[1] + .055, c[2] - .135], [.5, 0, 0]);
     both(k => cylX(q[0] + .028, c[1] + .055 + k * .02, c[2] - .135 + k * .011, .011, .006, 'steel', lup)); pipe([[q[0], c[1] + .1, c[2] - .13], [.095, c[1] + .24, c[2] - .2], [.1, -.17, .07]], .0042, 'rubber', lup, 16, 6); pipe([[.1, -.18, .07], [.09, -.11, .075], [.05, -.05, .07], [-.06, .05, .05]], .0042, 'rubber', up, 16, 6);
@@ -170,7 +177,6 @@ export function buildBike(id, colorIndex = 0) {
     if (rj || dk) CL.clamp({ add, up, U, by, bz, screw, box }); else both(e => { const q = U(e * .047, by + .01, bz + .02); add(lathe([[.03, -.062], [.03, -.055], [.0225, -.046], [.0225, -.016]], 'y', 20), 'cast', up, q); add(rbox(.046, .058, .064, .009), 'cast', up, q); box(q[0], q[1], q[2], .0466, .0022, .0646, 'hole', up, undefined, .0005); for (const d of [-.021, .021]) for (const k of [-.013, .013]) screw(up, q[0] + k, q[1] + .0295, q[2] + d, .0062, 'y'); });
     if (tall) { const q = U(0, by + .036, bz + .02); add(rbox(.07, .014, .05, .004), 'cast', up, q); }
     if (xp) { const y = by + (gy - by) * .42, z = bz + .004; rod(U(.15, y, z), U(-.15, y, z), .0098, 'alu', up, .0098, 16); both(e => { const q = U(e * .15, y, z); add(rbox(.024, .04, .036, .007), 'cast', up, q); screw(up, q[0], q[1], q[2] - .018, .0055, 'z'); }); TL.barPad({ add, up, U, mat }, y, z, line); }
-    if (tall) TL.ignition({ add, spin });
   }
   // Bar-end mirror: a machined clamp plugged into the end of the bar, a short bent arm and a deep round head turned towards the rider
   const barEnd = (e, h, ring) => {
@@ -182,6 +188,7 @@ export function buildBike(id, colorIndex = 0) {
     add(new THREE.CircleGeometry(.918, 48).scale(R, R, 1), 'mirror' + (e > 0 ? 'L' : 'R'), M, [0, 0, -.0115], [0, Math.PI, 0]);
   };
   const grips = [], levers = [];
+  let runs = null, keyTurn = null; mat.mark = M(0xf2efe6, .5);
   both(e => {
     const H = hub(e), g = H(0, 0, 0), h = new THREE.Group(); h.position.set(...g); h.rotation.y = e * .16; up.add(h); // h.x runs along the grip
     const ring = (prof, x, m, seg = 26) => add(lathe(prof.map(p => [p[0], p[1] * e]).sort((a, b) => a[1] - b[1]), 'x', seg), m, h, [x, 0, 0]);
@@ -189,7 +196,7 @@ export function buildBike(id, colorIndex = 0) {
     if (hunter && !cl) barEnd(e, h, ring); else { ring([[.0125, .064], [.0185, .065], [.0225, .069], [.0232, .073], [.0232, .098], [.0205, .104], [.009, .105], [.008, .101], [0, .101]].map(p => cl ? [p[0], .065 + (p[1] - .065) * .5] : p), 0, cl ? 'chrome' : 'cast'); if (!cl) ring([[.0234, .079], [.0238, .08], [.0238, .083], [.0234, .084]], 0, 'alu'); } // bar-end weight
     // switch housing: two cast halves with a seam and screws
     add(rbox(.05, .06, .058, .015), 'cast', h, [-e * .092, -.001, .003]); box(-e * .092, .002, .003, .0506, .0018, .0586, 'hole', h, undefined, .0005); ring([[.0138, -.007], [.0225, -.006], [.0225, .006], [.0138, .007]], -e * .0635, 'cast'); screw(h, -e * .11, -.022, -.026, .0042, 'z');
-    if (e > 0) { box(-.09, .015, -.027, .022, .012, .012, 'line', h, undefined, .003); box(-.09, -.004, -.028, .026, .01, .014, 'satin', h, undefined, .003); box(-.082, -.02, -.027, .013, .011, .012, 'button', h, undefined, .003); } else { box(.092, .016, -.027, .024, .014, .012, 'button', h, undefined, .003); box(.092, -.004, -.027, .02, .01, .013, 'satin', h, undefined, .003); cylZ(.083, -.02, -.028, .0065, .012, 'line', h); }
+    if (e > 0) { box(-.09, .015, -.027, .022, .012, .012, 'line', h, undefined, .003); box(-.09, -.004, -.028, .026, .01, .014, 'satin', h, undefined, .003); box(-.082, -.02, -.027, .013, .011, .012, 'button', h, undefined, .003); } else runs = LK.runSwitch({ add }, h);
     // perch clamped round the bar, pivot bolt and a forged lever
     ring([[.0138, -.013], [.0235, -.012], [.0245, -.009], [.0245, .009], [.0235, .012], [.0138, .013]], -e * .132, 'cast'); add(rbox(.024, .05, .014, .004), 'cast', h, [-e * .132, 0, -.02]); for (const y of [-.017, .017]) screw(h, -e * .132, y, -.0275, .0055, 'z');
     beam([-e * .132, 0, .014], [-e * .122, 0, .05], .034, .028, 'cast', h); add(new THREE.CylinderGeometry(.0095, .0095, .036, 16), 'alu', h, [-e * .118, 0, .048]); add(new THREE.CylinderGeometry(.0115, .0115, .006, 6), 'alu', h, [-e * .118, .019, .048]);
@@ -316,21 +323,24 @@ export function buildBike(id, colorIndex = 0) {
     body.add(pg); add(rbox(.176, .112, .004, .0015), 'black', pg, [0, 0, .003]); add(new THREE.PlaneGeometry(.17, .106).rotateY(Math.PI), 'plate', pg, [0, 0, -.0005]); add(new THREE.CylinderGeometry(.016, .016, .006, 18).rotateX(Math.PI / 2), 'tail', pg, [0, -.078, .002]); if (tall) box(0, .01, .014, .05, .09, .024, 'plastic', pg); }
 
   const light = new THREE.SpotLight(0xfff0d2, 0, 110, .5, .6, 1.1); light.position.set(...U(hl[0], hl[1] + .05, hl[2] + .1)); const tgt = new THREE.Object3D(); tgt.position.set(...U(0, hl[1] - 1.6, hl[2] + 16)); up.add(light, tgt); light.target = tgt;
+  keyTurn = cl ? LK.ignition({ add, mat }, clock, [...CL.DASH.key, .003], { barrel: false, flat: true }) : LK.ignition({ add, mat }, spin, gt ? [0, .069, 0] : tall ? [0, .072, -.03] : dk ? [0, .072, -.034] : [0, .072, -.034]);
   // Fuse static parts. Moving pieces keep their own groups.
-  const own = []; for (const m of clock.children) if (m.material === face || m.material.map?.image === pod) m.userData.keep = true;
-  const live = clock.children.filter(c => c.userData.keep); own.push(...fuse(body, new Set([steer, arm, stand, ...shocks.map(q => q.g)])), ...fuse(spin, new Set([low, ...boots, ...live, ...levers])), ...levers.flatMap(L => fuse(L)), ...fuse(low, new Set([frontWheel])), ...fuse(sw, new Set([rearWheel])), ...fuse(stand)); for (const q of shocks) own.push(...fuse(q.g)); age(id, mat, root, [frontWheel, rearWheel]);
+  const own = []; for (const m of clock.children) if (m.isMesh && (m.material === face || m.material.map?.image === pod)) m.userData.keep = true;
+  const live = clock.children.filter(c => c.userData.keep); own.push(...fuse(body, new Set([steer, arm, stand, ...shocks.map(q => q.g)])), ...fuse(spin, new Set([low, ...boots, ...live, ...levers, keyTurn, runs.rock, runs.push])), ...[...levers, keyTurn, runs.rock, runs.push].flatMap(L => fuse(L)), ...fuse(low, new Set([frontWheel])), ...fuse(sw, new Set([rearWheel])), ...fuse(stand)); for (const q of shocks) own.push(...fuse(q.g)); age(id, mat, root, [frontWheel, rearWheel]);
 
   return {
     id, spec: s, root, body, steer: spin, frontWheel, rearWheel, stand, grips, canvas: cv, light, mat, colors: { base, second, line }, seat: V(0, s.seat, -.22), eye: V(0, s.seat + (tall ? .69 : gt ? .63 : .66), gt ? -.2 : -.27), pegY, pegZ,
     // Hands and controls, all 0..1: clutch and brake squeeze, throttle, fingers resting on each lever, gear foot
     ctl: { thr: 0, clutch: 0, left: 0, brake: 0, right: 0, foot: 0 }, squeeze() { levers[0].rotation.y = this.ctl.clutch * .2; levers[1].rotation.y = -this.ctl.brake * .17; },
+    // Key and engine switch, 0..1: key turned on, switch at run, starter pressed
+    turns(key, run, push) { keyTurn.rotation.y = -1.15 + key * 1.25; runs.rock.rotation.x = .2 - run * .4; runs.push.position.z = -.0275 + push * .003; },
     // Wheel movement against the frame in metres, positive = squeezed: fork slides, swingarm turns, shocks shorten.
     susp(f, r) {
       const t = f / Math.cos(rake); low.position.y = t; for (const b of boots) b.scale.y = Math.max(.25, 1 - t / .2);
       const a = arm.rotation.x = Math.asin(Math.max(-.6, Math.min(.6, r / (-.25 - zr)))), c = Math.cos(a), n = Math.sin(a);
       for (const q of shocks) { q.g.position.set(q.r.x, by0 + q.r.y * c - q.r.z * n, -.25 + q.r.y * n + q.r.z * c); const d = q.b.clone().sub(q.g.position), l = d.length(); q.g.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); q.g.scale.y = l / q.l; }
     },
-    draw(d) { (dk ? drawDuke : gt ? drawSpeedo : cl ? drawClassic : hunter ? drawHunter : xp ? drawXpulse : drawHimalayan)(cv.getContext('2d'), d, s); tex.needsUpdate = true; if (pod) { (gt ? drawTacho : drawPod)(pod.getContext('2d'), d, s); pod.tex.needsUpdate = true; } },
+    draw(d) { (dk ? drawDuke : gt ? drawSpeedo : cl ? drawClassic : hunter ? drawHunter : xp ? drawXpulse : drawHimalayan)(cv.getContext('2d'), d, s); shade(cv, d); tex.needsUpdate = true; if (pod) { (gt ? drawTacho : drawPod)(pod.getContext('2d'), d, s); shade(pod, d); pod.tex.needsUpdate = true; } },
     dispose() { root.traverse(o => o.geometry?.dispose()); tex.dispose(); pTex.dispose(); pod?.tex.dispose(); face.dispose(); Object.values(mat).forEach(m => m.dispose()); },
   };
 }
