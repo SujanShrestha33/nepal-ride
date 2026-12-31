@@ -81,6 +81,8 @@ Every place can be ridden in the morning, day, evening or night.
 
 Touch buttons appear on phones and tablets.
 
+**Game controller:** left stick steers, right trigger is throttle, left trigger is brake, and the right and left shoulder buttons shift up and down.
+
 > **First ride:** you start in neutral. Press `E` for first gear, then `W`. If the engine stalls, press `Q` down to first or neutral, then press the throttle to restart.
 
 ## Run it on your computer
@@ -136,6 +138,10 @@ serve.mjs             Small local server
 - `tools/trail.mjs`, `tools/overlap.mjs` and `tools/slopes.mjs` check trails, ground covering roads, and road grades.
 
 </details>
+
+## Licence
+
+Code: [MIT](LICENSE). Map data and photographs have their own licences: see [DATA-LICENSE.md](DATA-LICENSE.md).
 
 ## Credits
 

@@ -24,7 +24,7 @@ h1,h2,p,dl,dd{margin:0}
 #load,#menu,#pause,#hud{position:fixed;inset:0}
 body:not([data-mode=load]) #load,body:not([data-mode=menu]) #menu,body:not([data-mode=pause]) #pause,body:not([data-mode=ride]) #hud{display:none}
 #load{display:grid;place-content:center;gap:14px;background:var(--red);text-align:center;padding:24px;z-index:5}
-#load h1{font-size:52px;font-weight:800;line-height:1.05}
+#lt{max-width:440px;margin:auto}#load h1{font-size:52px;font-weight:800;line-height:1.05}
 #load i{display:block;width:min(320px,70vw);height:10px;border-radius:5px;background:var(--deep);margin:auto;overflow:hidden}#bar{display:block;height:100%;width:0;background:#fff}
 #menu{display:flex;pointer-events:none}
 #panel{pointer-events:auto;width:min(430px,36vw);min-width:360px;height:100%;overflow-y:auto;background:var(--red);padding:18px 26px 14px;scrollbar-width:none;display:flex;flex-direction:column;gap:12px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%);padding-right:44px}
@@ -46,10 +46,11 @@ small{font-size:13px;color:var(--soft)}small a{color:#fff}
 #pads{display:none}#pads button{pointer-events:auto;position:absolute;width:68px;height:68px;border-radius:50%;background:#7c0f1cb8;border:2px solid #fff9;font-weight:700;font-size:14px;user-select:none;-webkit-user-select:none;touch-action:none}
 #bar2{position:absolute;left:22px;top:92px;display:flex;gap:8px}#bar2 button{pointer-events:auto;background:#7c0f1cc9;border-radius:8px;min-height:44px;padding:0 14px;font-weight:600;font-size:15px}
 #pause{background:#7c0f1cdd;display:grid;place-content:center;gap:18px;padding:20px;overflow:auto}#pause h2{font-size:40px;font-weight:800;line-height:1}
-#keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 14px;font-size:15px}#keys b{color:var(--sun)}
+#keys,.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 14px;font-size:15px}#keys b,.keys b{color:var(--sun)}
 .row{display:flex;gap:12px;flex-wrap:wrap}.alt{background:#fff;color:#7c0f1c;font-weight:700;font-size:18px;border-radius:10px;padding:10px 20px;min-height:56px}
-@media(max-width:900px){#menu{align-items:flex-end}#panel{width:100%;min-width:0;height:58%;clip-path:none;padding:16px 16px 20px}#panel h1{font-size:34px}#panel .go{position:sticky;bottom:0;order:-1;top:0}#prog{display:none}#map{width:108px;height:108px;right:12px;top:12px}#where{left:14px;top:10px}#place{font-size:24px}#bar2{left:14px;top:70px}#keys{grid-template-columns:auto 1fr}}
-@media(pointer:coarse){#pads{display:block}#help{bottom:190px}#shift{bottom:290px}}
+@media(max-width:900px){#menu{align-items:flex-end}#panel{width:100%;min-width:0;height:58%;clip-path:none;padding:16px 16px 20px}#panel h1{font-size:34px}#panel .go{position:sticky;bottom:0;order:-1;top:0}#prog{display:none}#map{width:108px;height:108px;right:12px;top:12px}#where{left:14px;top:10px}#place{font-size:24px}#bar2{left:14px;top:70px}#keys,.keys{grid-template-columns:auto 1fr}}
+.bytouch{display:none!important}
+@media(pointer:coarse){.bykey{display:none!important}.bytouch{display:revert!important}.keys.bytouch{display:grid!important}#pads{display:block}#help{bottom:190px}#shift{bottom:290px}}
 @media(pointer:coarse) and (max-width:600px){#help{bottom:310px}#shift{bottom:430px}}
 @media(prefers-reduced-motion:reduce){#place.pop{animation:none}}
 </style>
@@ -74,11 +75,12 @@ small{font-size:13px;color:var(--soft)}small a{color:#fff}
   <div id="prog"></div>
   <canvas id="map" width="320" height="320"></canvas>
   <div id="toast" role="status"></div><div id="shift"></div>
-  <div id="help">W or ↑ throttle, S or ↓ brake, A and D steer. You start in neutral: <b>E shifts up to first, Q shifts down</b>. In neutral you can rev the engine. Too slow for the gear and it stalls: shift down to first or neutral, then press the throttle to restart. Slow down for gravel, mud, sand and potholes: too fast and the bike slides or throws you off. If it slides, ease off the throttle and steer against it. M switches to automatic. Kerbs, poles and things on the footpath hit back, so mind them. P shows every control.</div>
+  <div id="help"><span class="bykey">W or ↑ throttle, S or ↓ brake, A and D steer. You start in neutral: <b>E shifts up to first, Q shifts down</b>. In neutral you can rev the engine. Too slow for the gear and it stalls: shift down to first or neutral, then press the throttle to restart. Slow down for gravel, mud, sand and potholes: too fast and the bike slides or throws you off. If it slides, ease off the throttle and steer against it. M switches to automatic. Kerbs, poles and things on the footpath hit back, so mind them. P shows every control.</span><span class="bytouch">Hold Throttle to go and Brake to slow down. Left and Right steer. You start in neutral: <b>Gear + shifts up to first, Gear − shifts down</b>. Too slow for the gear and it stalls: shift down to first or neutral, then press Throttle to restart. Slow down for gravel, mud, sand and potholes. Pause shows every control.</span></div>
   <div id="pads"><button data-act="KeyQ" style="left:16px;bottom:104px">Gear −</button><button data-act="KeyE" style="left:96px;bottom:104px">Gear +</button><button data-hold="l" style="left:16px;bottom:24px">Left</button><button data-hold="r" style="left:96px;bottom:24px">Right</button><button data-hold="g" style="right:16px;bottom:64px;width:84px;height:84px">Throttle</button><button data-hold="b" style="right:108px;bottom:24px">Brake</button><button data-hold="h" style="right:24px;bottom:164px">Horn</button></div>
 </div>
 <div id="pause"><h2>Paused</h2>
-  <div id="keys"><b>W / ↑</b><span>Throttle (hold Shift for part)</span><b>S / ↓</b><span>Brake, then roll back</span><b>A D / ← →</b><span>Steer and lean</span><b>Space</b><span>Rear brake</span><b>Mouse drag</b><span>Look around</span><b>V</b><span>Look back</span><b>E / Q</b><span>Gear up, gear down: N, 1, 2 and so on (too slow in a high gear stalls the engine)</span><b>M</b><span>Automatic or manual gears</span><b>F</b><span>Cruise along the main road or trail</span><b>H</b><span>Horn</span><b>L</b><span>Headlight</span><b>T</b><span>Change time of day</span><b>N</b><span>Sound on or off</span><b>R</b><span>Put the bike back on the road</span><b>P / Esc</b><span>Pause</span></div>
+  <div id="keys" class="bykey"><b>W / ↑</b><span>Throttle (hold Shift for part)</span><b>S / ↓</b><span>Brake, then roll back</span><b>A D / ← →</b><span>Steer and lean</span><b>Space</b><span>Rear brake</span><b>Mouse drag</b><span>Look around</span><b>V</b><span>Look back</span><b>E / Q</b><span>Gear up, gear down: N, 1, 2 and so on (too slow in a high gear stalls the engine)</span><b>M</b><span>Automatic or manual gears</span><b>F</b><span>Cruise along the main road or trail</span><b>H</b><span>Horn</span><b>L</b><span>Headlight</span><b>T</b><span>Change time of day</span><b>N</b><span>Sound on or off</span><b>R</b><span>Put the bike back on the road</span><b>P / Esc</b><span>Pause</span></div>
+  <div class="keys bytouch"><b>Throttle</b><span>Go</span><b>Brake</b><span>Slow down, then roll back</span><b>Left / Right</b><span>Steer and lean</span><b>Gear + / Gear −</b><span>Shift up, shift down: N, 1, 2 and so on</span><b>Cruise</b><span>Ride along the main road or trail</span><b>Horn</b><span>Horn</span><b>Drag the view</b><span>Look around</span></div>
   <div class="row"><button class="go" id="resume">Keep riding</button><button class="alt" id="garage">Change bike or place</button></div>
 </div>
 <script type="module" src="main.js"></script>

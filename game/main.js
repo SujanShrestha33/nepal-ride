@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('nepalride.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nepalride.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
 
 // ---- renderer and scenes ----
-const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('lt').textContent = 'Nepal Ride needs WebGL, which draws 3D pictures in the browser, and it could not be started. Turn on hardware acceleration in your browser settings, update the browser, or try another one.'; $('bar').parentElement.style.display = 'none'; throw e; } })();
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.debug.checkShaderErrors = /debug/.test(location.search); // asking for error reports holds up the first picture by about a second
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .3, 16000), farScene = new THREE.Scene(), farCam = new THREE.PerspectiveCamera(62, 1, 300, 400000);
 scene.fog = new THREE.FogExp2(0xffffff, .00016);
@@ -72,10 +72,11 @@ const PLACES = [['asan', 'Asan', 'Old-town gallis', 'Asan Tol', 1], ['durbar', '
   ['chame', 'Chame', 'Real road to Manang, 30 km', 'Chame', 1, 'manang'], ['pisang', 'Pisang', 'Pine forest, Annapurna II', 'Lower Pisang', 1, 'manang'], ['braka', 'Braka', 'Stone village, high peaks', 'Braka', 1, 'manang'],
   ['mustang', 'Mustang valley', 'Dusty, long straights', '', 1, 'mustang'], ['forest', 'Forest hills', 'Tight bends, jumps, streams', '', 1, 'forest']]; // the last item is the map, when it is not Kathmandu
 const REAL = new Set(['manang']);
-const S = { bikeId: store.get('bike', 'hunter'), color: store.get('color', 0), place: 'asan', time: 'morning', mode: 'menu', odo: store.get('odo', 1240), trip: 0, fuel: .82, manual: true, auto: false, lightOn: false, dirT: 1 };
+const S = { bikeId: store.get('bike', 'hunter'), color: store.get('color', 0), place: 'asan', time: 'morning', mode: 'menu', odo: store.get('odo', 1240), trip: 0, fuel: .82, manual: store.get('manual', true), auto: false, lightOn: false, dirT: 1 };
 if (!SPECS[S.bikeId]) S.bikeId = 'hunter'; S.color %= SPECS[S.bikeId].colors.length;
 const B = { x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, lean: 0, steer: 0, input: 0, gear: 1, rpm: 1000, shift: 0, thr: 0, brk: 0, pitch: 0, uf: 0, ur: 0, vf: 0, vr: 0, wf: 0, wr: 0, load: 1, hitT: 0, gv0: 0, stall: 0, slide: 0, slideV: 0, spin: 0, over: 0, bang: 0, floor: 0, wf1: false, wr1: false, brush: false, seen: null, dead: false, crank: 0, crash: 0, kind: 0, near: null, rough: 0, dir: 1, s: 0 };
 let world, traffic, bike, rider, sound = new Sound(), night = 0;
+const coarse = matchMedia('(pointer:coarse)'), tip = (key, button) => coarse.matches ? button : key; // hints name the on-screen buttons where those are shown
 const keys = {}, touch = { l: 0, r: 0, g: 0, b: 0 }, look = { x: 0, y: 0, t: 0 };
 
 const saddle = new Saddle(renderer), mirrors = new Mirrors(renderer, scene, dome); const pools = new Puddles(renderer, scene, mirrors); let wetT = -9, wetN = false;
@@ -324,7 +325,7 @@ function hud(dt, t) {
   if (hudT < 0 && S.mode === 'ride') {
     hudT = .1; const g = $('map').getContext('2d'); g.clearRect(0, 0, 320, 320); drawMap(g, 160, 190, 160, .62); const n = world.placeAt(B.x, B.z); if (n && n !== place) { place = n; $('place').textContent = n; $('place').classList.remove('pop'); void $('place').offsetWidth; $('place').classList.add('pop'); }
     const gr = Math.round(Math.tan(B.pitch) * 100); $('alt').textContent = `${Math.round(B.y)} m above sea level` + (Math.abs(gr) > 2 ? `, ${Math.abs(gr)}% ${gr > 0 ? 'uphill' : 'downhill'}` : '') + (B.patch ? ', ' + PATCH[B.patch.type].name : '');
-    const up = B.v / (6.2832 * bike.spec.rr) * 60 * (bike.spec.gears[B.gear - 1] || 0) / bike.spec.red, h = B.crash > 0 ? '' : B.crank > 0 ? 'Starting' : B.dead ? (B.gear > 1 && rpmIn(B.gear) < bike.spec.idle * .9 ? 'Stalled: shift down to 1 (Q)' : 'Press the throttle to restart') : S.manual && !S.auto ? (!B.gear ? 'Neutral: E for first gear' : up > .86 && B.gear < bike.spec.gears.length ? 'Shift up (E)' : B.gear > 1 && up < .24 ? 'Shift down (Q)' : '') : ''; if (h) $('shift').textContent = h; $('shift').className = h ? 'on' : ''; $('prog').style.setProperty('--p', B.near ? B.s / world.length * 100 : $('prog').style.getPropertyValue('--p')); if ((hudT += 0) && Math.random() < .02) store.set('odo', S.odo);
+    const up = B.v / (6.2832 * bike.spec.rr) * 60 * (bike.spec.gears[B.gear - 1] || 0) / bike.spec.red, h = B.crash > 0 ? '' : B.crank > 0 ? 'Starting' : B.dead ? (B.gear > 1 && rpmIn(B.gear) < bike.spec.idle * .9 ? tip('Stalled: shift down to 1 (Q)', 'Stalled: tap Gear \u2212 down to 1') : 'Press the throttle to restart') : S.manual && !S.auto ? (!B.gear ? tip('Neutral: E for first gear', 'Neutral: tap Gear + for first') : up > .86 && B.gear < bike.spec.gears.length ? tip('Shift up (E)', 'Shift up: Gear +') : B.gear > 1 && up < .24 ? tip('Shift down (Q)', 'Shift down: Gear \u2212') : '') : ''; if (h) $('shift').textContent = h; $('shift').className = h ? 'on' : ''; $('prog').style.setProperty('--p', B.near ? B.s / world.length * 100 : $('prog').style.getPropertyValue('--p')); if ((hudT += 0) && Math.random() < .02) store.set('odo', S.odo);
   }
 }
 
@@ -333,8 +334,9 @@ addEventListener('keydown', e => {
   if (S.mode === 'load') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && S.mode === 'ride') e.preventDefault(); if (e.repeat) return; keys[e.code] = true; if (S.mode === 'menu') return;
   if (e.code === 'Escape' || e.code === 'KeyP') return pause(S.mode === 'ride'); if (S.mode !== 'ride') return; act(e.code);
 });
+function gears(manual) { S.manual = manual; store.set('manual', manual); }
 function act(c) {
-  if (c === 'KeyE') { S.manual = true; shiftTo(B.gear + 1); } else if (c === 'KeyQ') { S.manual = true; shiftTo(B.gear - 1); } else if (c === 'KeyM') { S.manual = !S.manual; toast(S.manual ? 'Manual gears: E up, Q down, N below first' : 'Automatic gears'); }
+  if (c === 'KeyE') { gears(true); shiftTo(B.gear + 1); } else if (c === 'KeyQ') { gears(true); shiftTo(B.gear - 1); } else if (c === 'KeyM') { gears(!S.manual); toast(S.manual ? 'Manual gears: E up, Q down, N below first' : 'Automatic gears'); }
   else if (c === 'KeyL') { S.lightOn = !S.lightOn; } else if (c === 'KeyR') respawn(); else if (c === 'KeyT') { const k = Object.keys(TIMES); setTime(k[(k.indexOf(S.time) + 1) % 4]); toast(S.time[0].toUpperCase() + S.time.slice(1)); }
   else if (c === 'KeyF') { if (B.near && B.near.d < 20) { S.auto = !S.auto; toast(S.auto ? 'Cruise on. Steer or brake to take over.' : 'Cruise off'); } else toast('Cruise works on the main road'); } else if (c === 'KeyN') { sound.mute(!sound.muted); toast(sound.muted ? 'Sound off' : 'Sound on'); }
 }
@@ -354,7 +356,7 @@ function specs() {
   $('colors').replaceChildren(...s.colors.map(([n, c, a], i) => { const b = document.createElement('button'), h = v => '#' + v.toString(16).padStart(6, '0'); b.style.background = `linear-gradient(135deg, ${h(c)} 62%, ${h(a)} 62%)`; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === S.color); b.onclick = () => { setBike(S.bikeId, i); specs(); }; return b; }));
 }
 function mode(m) { S.mode = m; document.body.dataset.mode = m; }
-function ride() { S.manual = true; sound.start(S.bikeId, SPECS[S.bikeId]); sound.a.resume(); mode('ride'); snap = true; place = ''; document.activeElement?.blur(); if (!store.get('seenGears', 0)) { store.set('seenGears', 1); $('help').classList.add('on'); setTimeout(() => $('help').classList.remove('on'), 9000); } }
+function ride() { sound.start(S.bikeId, SPECS[S.bikeId]); sound.a.resume(); mode('ride'); snap = true; place = ''; document.activeElement?.blur(); if (!store.get('seenGears', 0)) { store.set('seenGears', 1); $('help').classList.add('on'); setTimeout(() => $('help').classList.remove('on'), 9000); } }
 function pause(p) { if (p) { mode('pause'); if (sound.on) sound.a.suspend(); store.set('odo', S.odo); $('resume').focus(); } else { if (sound.on) sound.a.resume(); mode('ride'); } }
 $('ride').onclick = ride; $('resume').onclick = () => pause(false); $('garage').onclick = () => { settle(); S.auto = false; mode('menu'); menu(); }; document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'ride') pause(true); });
 
